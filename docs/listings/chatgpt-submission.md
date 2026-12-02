@@ -23,6 +23,10 @@ Resubmitted 2026-11-16 as plugin version 0.4.1 (the hint fix deployed in 053f27a
 dashboard's MCP rescan and metadata check both came back with no findings; the six attestations
 were ticked as before and the text below went into Additional Submission Context. In review.
 
+Approved 2026-12-02 (the email calls it v1.0.0; the dashboard shows 0.4.1) and published the same
+day: https://chatgpt.com/plugins/plugin_asdk_app_6ae8d4c308d88191b4598bc361b1954a. The listing now serves the tool list as scanned; changes to tool names,
+schemas or instructions go through review again.
+
 Justification to paste with the resubmission:
 
     Every tool sets readOnlyHint, destructiveHint and openWorldHint to true or false.
