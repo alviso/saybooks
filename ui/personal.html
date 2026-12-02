@@ -31,6 +31,7 @@
 .yours ul{margin:18px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:16px 32px}
 .yours li{color:var(--ink2)} .yours li b{display:block;color:var(--ink);font:600 19px var(--serif);margin-bottom:2px}
 .also{margin-top:26px;color:var(--ink2);font-size:16px}
+.starts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:18px 0 0;font-size:14.5px;color:var(--ink3)} .starts span{flex-basis:100%}
 code.inl{font:14px var(--mono);background:var(--paper2);border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}
 @media (max-width:980px){ .phero{grid-template-columns:1fr;gap:36px} .yours{padding:30px 24px} .yours ul{grid-template-columns:1fr} .howto .card{grid-template-columns:1fr} }
 </style>
@@ -52,6 +53,9 @@ code.inl{font:14px var(--mono);background:var(--paper2);border-radius:6px;paddin
         <a class="btn solid" href="/auth/google?next=home">Start free with Google</a>
         <a class="btn line" href="/app?demo=home">See it working first</a>
       </div>
+      <p class="starts"><span>Or begin in your assistant, with the first steps typed in:</span>
+        <a class="btn line small" href="/go/personal-chatgpt" target="_blank" rel="noopener">Start in ChatGPT</a>
+        <a class="btn line small" href="/go/personal-claude" target="_blank" rel="noopener">Start in Claude</a></p>
       <p class="fine" data-who>The demo is a live sandbox with a made-up household in it: three months of statements, a credit card, <a href="/notes/mortgage-and-car-loan">a mortgage and a car loan</a>. No account needed. No credit card, no trial clock; export or delete everything, any time.</p>
     </div>
     <div class="replay" aria-label="A bill showing unpaid, already paid from checking">
@@ -93,7 +97,8 @@ code.inl{font:14px var(--mono);background:var(--paper2);border-radius:6px;paddin
     <div class="howto">
       <div class="card"><div><h3>Sign in</h3><p>You get your own private space for the household. Nothing to install, and nothing logs into your bank.</p></div></div>
       <div class="card"><div><h3>Add Saybooks to Claude as a connector</h3><p>In the Claude app open <b>Customize, Connectors, Add</b> (or <a href="https://claude.ai/customize/connectors">claude.ai/customize/connectors</a>), paste the address below and continue. Claude sends you to sign in with Google and asks which books to open and what the agent may do: pick your household, leave <b>owner</b>, and you're connected. Revoke it any time under <b>Share this space</b>.</p>
-        <div class="field"><span>Name</span><code>household</code><span>Remote MCP server URL</span><code>https://saybooks.io/mcp/household</code></div></div></div>
+        <div class="field"><span>Name</span><code>household</code><span>Remote MCP server URL</span><code>https://saybooks.io/mcp/household</code></div>
+        <p style="margin-top:14px">In ChatGPT, Saybooks is in the plugin directory: <a href="https://chatgpt.com/plugins/plugin_asdk_app_6ae8d4c308d88191b4598bc361b1954a">add it from there</a> and pick your household the same way.</p></div></div>
       <div class="card"><div><h3>Start a session, attach a statement and paste this</h3>
         <div class="prompt">You keep my household's books, connected to my Saybooks space through the "household" connector. Call core_schema first to learn the rules. Then add the account this statement belongs to, import it whole, and tell me what needs a word from me.</div>
         <p>One statement per account to begin. From then on, just talk: <em>"the mortgage statement came"</em>, <em>"what is due this month?"</em>, <em>"Acme paid my trip back"</em>.</p>

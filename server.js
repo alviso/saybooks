@@ -23,6 +23,7 @@ const PUBLIC_FALLBACK = () => CFG.publicUrl || `http://127.0.0.1:${PORT}`;
 const members = require('./src/members.js');
 const users = require('./src/users.js');
 const auth = require('./src/auth.js');
+const { START } = require('./src/startlinks.js');
 
 R.loadModules();
 
@@ -862,6 +863,10 @@ const server = http.createServer(async (req, res) => {
       'cache-control': name.endsWith('.zip') ? 'public, max-age=86400' : 'public, max-age=300',
       ...(name.endsWith('.zip') ? { 'content-disposition': `attachment; filename="${name}"` } : {}) });
     fs.createReadStream(full).pipe(res); return undefined;
+  }
+  // Start in an assistant: a new chat with the first steps typed in (src/startlinks.js).
+  if (req.method === 'GET' && START[p]) {
+    res.writeHead(302, { location: START[p], 'cache-control': 'no-store', 'x-robots-tag': 'noindex' }); return res.end();
   }
 
   if (req.method === 'GET') {
