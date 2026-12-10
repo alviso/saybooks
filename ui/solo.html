@@ -35,7 +35,7 @@
 <div class="wrap">
   <nav class="top">
     <a class="mark" href="/"><svg width="18" height="21" viewBox="0 0 22 26" fill="none" stroke="#1E7A4C" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4.5 10a5 5 0 0 1 0 6" opacity=".35"/><path d="M10.5 7a9.5 9.5 0 0 1 0 12" opacity=".65"/><path d="M16.5 3.5a14.5 14.5 0 0 1 0 19"/></svg><span>SAYBOOKS</span></a>
-    <div class="links"><a href="/hostel">Mac &amp; iPhone</a><a class="on" href="/solo">Invoicing</a><a href="/hunt">Job hunt</a><a href="/personal">Finances</a><a href="/docs">Docs</a><a href="/notes">Notes</a></div>
+    <div class="links"><a href="/personal">Household books</a><a class="on" href="/solo">Invoicing</a><a href="/hostel">Mac &amp; iPhone</a><a href="/docs">Docs</a><a href="/notes">Notes</a></div>
     <div class="auth"><a class="btn line small" href="/auth/google">Sign in</a><a class="btn solid small" href="/app?demo=solo">Try it now</a></div>
   </nav>
 
@@ -82,7 +82,9 @@
     <p class="sub">Prefer forms? The same books are in your browser, and each side picks up what the other did.</p>
     <div class="howto">
       <div class="card"><div><h3>Sign in</h3><p>You get your own private space for invoices. Nothing to install.</p></div></div>
-      <div class="card"><div><h3>Add Saybooks to Claude</h3><p>In the Claude app open <b>Customize, Connectors, Add</b> (or <a href="https://claude.ai/customize/connectors">claude.ai/customize/connectors</a>), paste the address below and continue. Claude sends you to sign in with Google and asks which books to open and what the agent may do. Revoke it any time under <b>Share this space</b>.</p>
+      <div class="card"><div><h3>Add Saybooks to Claude</h3><p>Saybooks is in Claude's connector directory: <a href="https://claude.ai/directory/connectors/saybooks">add it from there</a>. Claude sends you to sign in with Google and asks which books to open and what the agent may do: pick your invoices, leave <b>owner</b>, and you're connected. Revoke it any time under <b>Share this space</b>.</p>
+        <p>In ChatGPT, Saybooks is in the plugin directory: <a href="https://chatgpt.com/plugins/plugin_asdk_app_6ae8d4c308d88191b4598bc361b1954a">add it from there</a> and pick your invoices the same way.</p>
+        <p>Or add it by address: in Claude under <b>Customize, Connectors, Add</b> (<a href="https://claude.ai/customize/connectors">claude.ai/customize/connectors</a>), or in any agent that speaks MCP.</p>
         <div class="field"><span>Name</span><code>books</code><span>Remote MCP server URL</span><code>https://saybooks.io/mcp/invoices</code></div></div></div>
       <div class="card"><div><h3>Say: <em>let's create an invoice</em></h3><p>That's all. The agent knows this space's rules and guides you from there: company details, client, the work, every number shown before anything is issued.</p></div></div>
     </div>
@@ -98,7 +100,7 @@
         <li><b>Your accountant</b>Balanced journal lines export for QuickBooks Online or Xero, invoices and payments included.</li>
         <li><b>Or keep it on your Mac</b>The same invoicing runs in <a href="/hostel">Saybooks for Mac</a>, with a model on your own machine. Move your books across any time.</li>
       </ul>
-      <p class="also">It produces documents and records payments. It never sends anything or moves money; you stay the only one who does. The rules it keeps are the <a href="/specs/solo">invoicing spec</a>. Also free: <a href="/hunt">the job-hunt tracker</a>.</p>
+      <p class="also">It produces documents and records payments. It never sends anything or moves money; you stay the only one who does. The rules it keeps are the <a href="/specs/solo">invoicing spec</a>. Also free: <a href="/personal">household books from your bank and card statements</a>.</p>
     </div>
   </section>
 </div>
@@ -106,8 +108,8 @@
 <footer class="site">
   <div class="wrap">
     <div class="fcols">
-      <div><a class="mark" href="/"><svg width="18" height="21" viewBox="0 0 22 26" fill="none" stroke="#6BBF8C" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4.5 10a5 5 0 0 1 0 6" opacity=".35"/><path d="M10.5 7a9.5 9.5 0 0 1 0 12" opacity=".65"/><path d="M16.5 3.5a14.5 14.5 0 0 1 0 19"/></svg><span>SAYBOOKS</span></a><p>Books you keep by talking, under rules that refuse a guess, with every act on the record. Built in Portland, Oregon by <a href="/about">Peter Varga</a>.</p></div>
-      <div><b>Books</b><a href="/solo">Invoicing</a><a href="/hunt">Job hunt</a><a href="/personal">Personal finances</a><a href="/app?demo=1">Order to cash</a><a href="/app?demo=1">CRM and prospects</a><a href="/docs#ledger">Ledger hand-over</a></div>
+      <div><a class="mark" href="/"><svg width="18" height="21" viewBox="0 0 22 26" fill="none" stroke="#6BBF8C" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4.5 10a5 5 0 0 1 0 6" opacity=".35"/><path d="M10.5 7a9.5 9.5 0 0 1 0 12" opacity=".65"/><path d="M16.5 3.5a14.5 14.5 0 0 1 0 19"/></svg><span>SAYBOOKS</span></a><p>Books your AI keeps from your own statements, under rules that refuse a guess, with every act on the record. Built in Portland, Oregon by <a href="/about">Peter Varga</a>.</p></div>
+      <div><b>Books</b><a href="/personal">Household books</a><a href="/solo">Invoicing</a><a href="/docs#ledger">Ledger hand-over</a><a href="/app?demo=1">Order to cash</a><a href="/app?demo=1">CRM and prospects</a><a href="/hunt">Job hunt tracker</a></div>
       <div><b>Get it</b><a href="/app?demo=1">saybooks.io</a><a href="/hostel">Mac and iPhone</a><a href="/docs#connect">Claude connector</a><a href="https://github.com/alviso/saybooks">Source code</a></div>
       <div><b>Read</b><a href="/docs">Docs</a><a href="/specs">Specs</a><a href="/notes">Notes</a><a href="/notes/local-models">Local models</a><a href="/session/harborline">A full session</a></div>
       <div><b>Company</b><a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/support">Support</a><a href="https://portlandaiworks.com/">Portland AI Works</a><a href="mailto:hello@saybooks.io">hello@saybooks.io</a></div>

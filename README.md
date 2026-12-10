@@ -1,11 +1,6 @@
 # Saybooks
 
-**The books you can talk to. The books that stay books.**
-
-Saybooks is an open-source ERP where your agent and your interface are the same system: one
-command registry, one rulebook, one audit trail. Tell Claude to import a card statement, issue
-the invoice or ship the order, or click the button: same command, same rules, same record of
-who did what and why.
+**Books your AI keeps from your own bank and card statements, under rules it cannot break.**
 
 **For your household: [saybooks.io/personal](https://saybooks.io/personal)**. Hand your agent
 the bank and card statements and it keeps the accounts, the card, the mortgage and the car
@@ -14,9 +9,19 @@ password: a statement is taken only when its rows add up to its printed balances
 any currency. [See a made-up household](https://saybooks.io/app?demo=home) with no signup,
 connect `https://saybooks.io/mcp/household`, or [watch the five-part series](https://www.youtube.com/playlist?list=PLMhDqYJzdhos).
 
+**For a business of one: [saybooks.io/solo](https://saybooks.io/solo)**. Say what you did and
+for whom and the invoice comes back numbered, with a link and a PDF. Payments are matched to
+it, bills wait for your approval, and the month goes to your accountant as a QuickBooks Online
+or Xero file.
+
+Under both is an open-source ERP where your agent and your interface are the same system: one
+command registry, one rulebook, one audit trail. Tell Claude to import a card statement, issue
+the invoice or ship the order, or click the button: same command, same rules, same record of
+who did what and why.
+
 **Live: [saybooks.io](https://saybooks.io)**. Try the demo with no signup, or sign in with Google
-and pick the modules your books carry. Connect Claude by adding `https://saybooks.io/mcp` as a
-connector (OAuth, no keys to paste); the same books are in the browser as ordinary pages.
+and pick the modules your books carry. Add it from Claude's connector directory or ChatGPT's plugin directory, or connect any MCP
+client to `https://saybooks.io/mcp` (OAuth, no keys to paste); the same books are in the browser as ordinary pages.
 
 **Watch: [Saybooks process demos](https://www.youtube.com/playlist?list=PLPEkxX4HVTlI)**, five short
 videos recorded live against the demo books: purchase orders and receiving, inventory value, the

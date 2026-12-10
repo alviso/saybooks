@@ -58,10 +58,12 @@ Enterprise org, submitted by an Owner). Character limits are the portal's. Paste
 **Icon URL**: https://saybooks.io/icon-512.png (also https://saybooks.io/icon-1024.png)
 **Slug**: `saybooks` (permanent once published)
 
-## Description v2, household first (drafted 2026-11-01, NOT submitted)
+## Description v2, household first (drafted 2026-11-01, revised 2026-12-10, NOT submitted)
 
-The listing has been in review since 2026-09-05 with the description above. Do not paste this
-until Anthropic says whether editing a listing in review restarts the review. Tagline stays.
+The listing was published on 2026-12-10 with the September description above. This is the
+replacement, in line with the site and the other listings: household books first, a business
+of one second. An edit to a published listing goes through review before it replaces the live
+copy. New tagline (55 max, 44 used): `Books your AI keeps from your own statements`.
 
     Saybooks is a set of books Claude keeps for you from your own bank and card statements.
     There is no bank feed and no bank password. You hand Claude a statement, and it is taken
@@ -87,8 +89,9 @@ until Anthropic says whether editing a listing in review restarts the review. Ta
     open and what Claude may do, and name it for the audit log. The key it receives can be
     revoked at any time. Export or delete everything whenever you like.
 
-    The same system keeps invoicing for freelancers, a job-hunt tracker, and order-to-cash
-    books for small businesses. Open source under AGPL-3.0 at github.com/alviso/saybooks;
+    The same books carry a business of one: invoices with a link and a PDF, payments matched
+    to them, and the month as a QuickBooks Online or Xero file for the accountant. Open
+    source under AGPL-3.0 at github.com/alviso/saybooks;
     the rules are public specifications at saybooks.io/specs, and the build fails if the
     code stops conforming to them. Run it yourself if you would rather not trust a hosted
     service.

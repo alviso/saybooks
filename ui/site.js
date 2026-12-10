@@ -10,7 +10,7 @@
     document.querySelectorAll('a.btn[href="/auth/google"]').forEach(function (a) {
       a.textContent = 'Open my books'; a.href = first ? open(first) : '/app';
     });
-    document.querySelectorAll('a.btn.solid[href="/app?demo=1"]').forEach(function (a) {
+    document.querySelectorAll('a.btn.solid[href="/app?demo=1"],a.btn.solid[href="/app?demo=home"]').forEach(function (a) {
       a.textContent = 'Open my books'; a.href = first ? open(first) : '/app';
     });
     document.querySelectorAll('a.btn.line[href="/app?demo=1"]').forEach(function (a) { a.textContent = 'Try the demo'; });

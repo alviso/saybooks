@@ -3,43 +3,50 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Saybooks: say it, it's on the record</title>
-<meta name="description" content="Books you keep by talking: invoices, a card statement, a job hunt, your own spending. Say what happened and it is on the record, checked against rules that refuse a guess. Use it on saybooks.io with Claude, or on your Mac with a model that runs there, with an iPhone app to ask from anywhere.">
+<title>Saybooks: books your AI keeps from your own statements</title>
+<meta name="description" content="Hand Claude or ChatGPT your bank and card statements. Saybooks keeps the books from them: accounts, the card, loans, bills, receipts and the tax year, tied to the printed balances to the cent. No bank login. For a household or a business of one. Free and open source.">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="canonical" href="https://saybooks.io/">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,500..700,100,0&family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
 <link rel="stylesheet" href="/site.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Saybooks","url":"https://saybooks.io/","logo":"https://saybooks.io/icon-512.png","sameAs":["https://github.com/alviso/saybooks"],"email":"hello@saybooks.io","founder":{"@type":"Person","name":"Peter Varga","url":"https://portlandaiworks.com/","sameAs":["https://portlandaiworks.com/","https://github.com/alviso"]},"foundingLocation":{"@type":"Place","name":"Portland, Oregon"}}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Saybooks","url":"https://saybooks.io/","applicationCategory":"BusinessApplication","operatingSystem":"Web, macOS, iOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Books you keep by talking. Say what happened and it is on the record, checked against rules that refuse a guess. On saybooks.io with Claude, or on your Mac with a model that runs there.","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Which one should I use, saybooks.io or the Mac app?","acceptedAnswer":{"@type":"Answer","text":"If you already use Claude and are fine with your books on a server, saybooks.io: nothing to install, add it as a connector and talk. If your books should never sit in someone else's cloud, the Mac app: the books, your documents and the model all stay on your Mac. Both keep the same books under the same rules."}},{"@type":"Question","name":"Can I move my books from one to the other?","acceptedAnswer":{"@type":"Answer","text":"Yes, either way. Export your books as one file, then bring that file into empty books on the other side. The history and the audit trail come along."}},{"@type":"Question","name":"Is it accounting software?","acceptedAnswer":{"@type":"Answer","text":"Increasingly, yes. It keeps the operational record (invoices, receivables, orders, purchases, stock, reviewed spending, the bills you owe), and the books it derives from that record can be closed month by month, with adjusting entries and periods that stop moving once closed. If your accountant keeps QuickBooks Online or Xero, that ledger stays where it is: Saybooks hands over balanced journal lines as an import file."}},{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"Nothing today. saybooks.io is free and there is no paid plan yet; when there is, prices change with twelve months' notice. The Mac app is free while it is new and will become a paid app later. Export works on every version, so your books never depend on a price."}},{"@type":"Question","name":"What happens to my books if Saybooks disappears?","acceptedAnswer":{"@type":"Answer","text":"Export takes everything, in JSON, audit log included, any day. The code is public under the AGPL and runs on a laptop."}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Saybooks","url":"https://saybooks.io/","applicationCategory":"FinanceApplication","operatingSystem":"Web, macOS, iOS","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Books your AI keeps from your own bank and card statements: accounts, the card, loans, bills, receipts and the tax year, tied to the printed balances to the cent. No bank login. On saybooks.io with Claude or ChatGPT, or on your Mac with a model that runs there.","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why not just link my bank?","acceptedAnswer":{"@type":"Answer","text":"Assistants can now link to a bank and show you where the money went. Saybooks does a different job: it keeps the books. Each statement is tied to its printed balances, a loan payment is split the way the lender prints it, bills and receipts are followed until they are settled, and the year is summed for whoever does your taxes. It needs only the statement, so it works with any bank, in any country and any currency, and nothing ever holds your bank login."}},{"@type":"Question","name":"Which one should I use, saybooks.io or the Mac app?","acceptedAnswer":{"@type":"Answer","text":"If you already use Claude or ChatGPT and are fine with your books on a server, saybooks.io: nothing to install, add Saybooks from the assistant's directory and talk. If your books should never sit in someone else's cloud, the Mac app: the books, your documents and the model all stay on your Mac. Both keep the same books under the same rules."}},{"@type":"Question","name":"Can I move my books from one to the other?","acceptedAnswer":{"@type":"Answer","text":"Yes, either way. Export your books as one file, then bring that file into empty books on the other side. The history and the audit trail come along."}},{"@type":"Question","name":"Do I need a paid AI plan?","acceptedAnswer":{"@type":"Answer","text":"For saybooks.io you need an assistant that can add a connector: Claude or ChatGPT on a plan that allows them, or anything else that speaks MCP. The web app itself needs no AI at all. The Mac app needs no subscription: the model runs on the Mac."}},{"@type":"Question","name":"Is it accounting software?","acceptedAnswer":{"@type":"Answer","text":"Increasingly, yes. It keeps the record (statements, spending, bills, loans, invoices, receivables) and the books it derives from that record can be closed month by month, with adjusting entries and periods that stop moving once closed. If your accountant keeps QuickBooks Online or Xero, that ledger stays where it is: Saybooks hands over balanced journal lines as an import file."}},{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"Nothing today. saybooks.io is free and there is no paid plan yet; when there is, prices change with twelve months' notice. The Mac app is free while it is new and will become a paid app later. Export works on every version, so your books never depend on a price."}},{"@type":"Question","name":"What happens to my books if Saybooks disappears?","acceptedAnswer":{"@type":"Answer","text":"Export takes everything, in JSON, audit log included, any day. The code is public under the AGPL and runs on a laptop."}}]}</script>
 <meta property="og:type" content="website"><meta property="og:site_name" content="Saybooks">
-<meta property="og:title" content="Saybooks: say it, it's on the record">
-<meta property="og:description" content="Books you keep by talking, under rules that refuse a guess. On saybooks.io with Claude, or entirely on your Mac, with an iPhone app to ask from anywhere.">
+<meta property="og:title" content="Saybooks: books your AI keeps from your own statements">
+<meta property="og:description" content="Hand Claude or ChatGPT a bank or card statement. It goes in whole, tied to the printed balances, or it is refused. No bank login. For a household or a business of one.">
 <meta property="og:url" content="https://saybooks.io/"><meta property="og:image" content="https://saybooks.io/card.png?v=3"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Saybooks: say it, it's on the record"><meta name="twitter:description" content="Books you keep by talking, under rules that refuse a guess. In the cloud with Claude, or entirely on your Mac."><meta name="twitter:image" content="https://saybooks.io/card.png?v=3">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Saybooks: books your AI keeps from your own statements"><meta name="twitter:description" content="Hand Claude or ChatGPT a bank or card statement. It goes in whole, tied to the printed balances, or it is refused. No bank login."><meta name="twitter:image" content="https://saybooks.io/card.png?v=3">
 <style>
 .hero{display:grid;grid-template-columns:1.02fr 1fr;gap:56px;align-items:center;padding:40px 0 20px}
 .hero h1{margin:0 0 24px}
 .hero .lede{margin:0 0 30px}
+.starts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:18px 0 0;font-size:14.5px;color:var(--ink3)} .starts span{flex-basis:100%}
 .replay-note{font-size:14.5px;color:var(--ink3);margin:14px 4px 0}
-.works{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.warn{margin-top:6px;background:var(--sun-soft);border-radius:12px;padding:10px 14px;border-left:4px solid var(--sun);font-size:15px;line-height:1.5}
 
-.hstage{position:relative;height:630px}
-.hstage .blob{position:absolute;inset:70px -20px 10px 60px;background:var(--green-soft);border-radius:44% 56% 48% 52% / 52% 44% 56% 48%}
+.hstage{position:relative;height:500px}
+.hstage .blob{position:absolute;inset:60px -20px 0 60px;background:var(--green-soft);border-radius:44% 56% 48% 52% / 52% 44% 56% 48%}
 .hstage .win{position:absolute;left:0;top:20px;width:100%;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 30px 60px -30px rgba(20,30,20,.45),0 0 0 1px var(--line)}
 .hstage .win .bar{height:32px;display:flex;align-items:center;gap:7px;padding:0 12px;background:#F2EEE6;border-bottom:1px solid var(--line)}
 .hstage .win .bar i{width:11px;height:11px;border-radius:50%;display:block}
 .hstage .win .url{margin:0 auto;transform:translateX(-24px);background:#fff;border-radius:7px;font:500 12px var(--sans);color:var(--ink3);padding:3px 34px}
 .hstage .win img{width:100%;height:auto}
-.hstage .phone{position:absolute;max-width:none;width:215px;padding:8px;border-radius:38px}
-.hstage .phone img{border-radius:31px}
-.hstage .p1{left:39%;top:150px;transform:rotate(-4deg)}
-.hstage .p2{right:-14px;top:196px;transform:rotate(5deg)}
-.hstage .chip{position:absolute;left:0;bottom:34px;background:#fff;border-radius:14px;padding:12px 16px;box-shadow:var(--shadow),0 0 0 1px var(--line);font:500 14px/1.4 var(--mono);color:#7C2415;border-left:5px solid var(--tomato);white-space:nowrap;z-index:3}
+.hstage .ask{position:absolute;right:-8px;bottom:96px;background:var(--green-soft);border-radius:16px 16px 4px 16px;padding:11px 16px;box-shadow:var(--shadow),0 0 0 1px var(--line);font-size:15.5px;line-height:1.45;color:var(--ink);max-width:290px;z-index:3}
+.hstage .chip{position:absolute;left:0;bottom:14px;background:#fff;border-radius:14px;padding:12px 16px;box-shadow:var(--shadow),0 0 0 1px var(--line);font:500 13.5px/1.45 var(--mono);color:#7C2415;border-left:5px solid var(--tomato);max-width:430px;z-index:3}
 .hstage .chip b{color:var(--tomato);font-weight:800;letter-spacing:.06em;margin-right:8px}
-.proof{display:grid;grid-template-columns:1fr 1.05fr;gap:56px;align-items:start}
-.proof .sub{max-width:30em}
+
+/* who it is for: text beside a replayed exchange */
+.aud{display:grid;grid-template-columns:1fr 1.05fr;gap:56px;align-items:start}
+.aud .sub{max-width:30em;margin-bottom:26px}
+.aud .ctas{margin-top:28px}
+.aud .more{font-size:15.5px;color:var(--ink3);margin:22px 0 0;max-width:34em}
+.ticks{list-style:none;padding:0;margin:0;display:grid;gap:14px}
+.ticks li{padding-left:34px;position:relative;color:var(--ink2);font-size:16.5px}
+.ticks li::before{content:"";position:absolute;left:0;top:2px;width:22px;height:22px;border-radius:50%;background:var(--green-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231E7A4C' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/13px no-repeat}
+.ticks b{color:var(--ink)}
+
 /* the fork */
 .fork{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:8px}
 .door{border-radius:28px;padding:40px 40px 36px;display:flex;flex-direction:column;position:relative;overflow:hidden}
@@ -64,15 +71,6 @@
 .move{display:flex;gap:18px;align-items:center;justify-content:center;flex-wrap:wrap;margin:26px auto 0;padding:18px 26px;border-radius:999px;background:var(--sun-soft);border:1px solid #F5E2A8;max-width:900px;font-size:16.5px;text-align:center}
 .move svg{flex:none}
 
-/* the iPhone */
-.pocket{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center;background:var(--green-soft);border-radius:32px;padding:56px 56px 56px 60px}
-.pocket .sub{margin-bottom:22px}
-.ticks{list-style:none;padding:0;margin:0;display:grid;gap:14px}
-.ticks li{padding-left:34px;position:relative;color:var(--ink2);font-size:16.5px}
-.ticks li::before{content:"";position:absolute;left:0;top:2px;width:22px;height:22px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231E7A4C' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/13px no-repeat}
-.ticks b{color:var(--ink)}
-.pocket .phone{max-width:250px}
-
 /* rules */
 .rule{padding:0;overflow:hidden;display:flex;flex-direction:column}
 .rule .stage{background:var(--paper2);padding:22px 22px 0;min-height:168px;display:flex;align-items:flex-end}
@@ -84,14 +82,6 @@
 .rule .shot .tip{display:inline-block;background:var(--ink);color:#fff;font:12px var(--sans);padding:5px 9px;border-radius:8px}
 .rule .shot .p{display:inline-block;font:700 11px var(--sans);padding:2px 8px;border-radius:999px;background:var(--green-soft);color:var(--green2)} .rule .shot .p.void{background:var(--tomato-soft);color:var(--tomato)}
 .rule .body{padding:22px 26px 26px} .rule h3{font-size:24px;margin-bottom:8px} .rule p{margin:0;font-size:16px;color:var(--ink2)}
-
-/* starts */
-.start{display:flex;flex-direction:column;padding:26px 26px 22px;text-decoration:none;color:inherit;transition:transform .15s ease,border-color .15s ease}
-.start:hover{transform:translateY(-3px);border-color:var(--green);color:inherit}
-.start .who{font:700 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
-.start h3{margin:8px 0 8px;font-size:23px} .start p{margin:0 0 14px;font-size:15.5px;color:var(--ink2)}
-.start .say{background:var(--green-soft);border-radius:14px 14px 14px 4px;padding:10px 14px;font-size:15px;color:var(--ink)}
-.start .go{margin-top:auto;padding-top:16px;font-size:15px;font-weight:700;color:var(--green)}
 
 /* box */
 .box div{padding:4px 0} .box b{display:block;font:600 19px var(--serif);color:var(--ink);margin-bottom:6px;letter-spacing:-.01em}
@@ -108,20 +98,16 @@
 .close{text-align:center;padding:110px 0 0} .close p{color:var(--ink2);max-width:34em;margin:18px auto 28px;font-size:18px} .close .ctas{justify-content:center}
 @media (max-width:980px){
   .hero{grid-template-columns:1fr;gap:36px;padding-top:16px}
-  .hstage{height:440px;max-width:440px;margin:0 auto;width:100%}
-  .hstage .blob{inset:60px 0 10px 30px}
-  .hstage .phone{width:150px;padding:6px;border-radius:28px}
-  .hstage .phone img{border-radius:23px}
-  .hstage .p1{left:30%;top:95px}
-  .hstage .p2{right:6px;top:130px}
-  .hstage .chip{bottom:0;font-size:12.5px;max-width:300px;white-space:normal}
-  .proof{grid-template-columns:1fr;gap:28px}
+  .hstage{height:auto;max-width:520px;margin:0 auto;width:100%;padding-bottom:8px}
+  .hstage .blob{inset:40px 0 0 30px}
+  .hstage .win{position:relative;top:0}
+  .hstage .ask{position:relative;right:auto;bottom:auto;margin:-18px 0 0 auto;width:fit-content;max-width:88%}
+  .hstage .chip{position:relative;left:auto;bottom:auto;margin-top:12px;font-size:12.5px;max-width:100%}
+  .aud{grid-template-columns:1fr;gap:28px}
   .fork{grid-template-columns:1fr}
   .door{padding:30px 26px 28px} .door h3{font-size:27px}
   .numbers{grid-template-columns:repeat(2,1fr)}
   .builders{padding:36px 26px}
-  .pocket{grid-template-columns:1fr;padding:34px 22px;gap:34px}
-  .pocket .phone{max-width:190px}
   .move{border-radius:22px}
 }
 </style>
@@ -130,97 +116,104 @@
 <div class="wrap">
   <nav class="top">
     <a class="mark" href="/"><svg width="18" height="21" viewBox="0 0 22 26" fill="none" stroke="#1E7A4C" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4.5 10a5 5 0 0 1 0 6" opacity=".35"/><path d="M10.5 7a9.5 9.5 0 0 1 0 12" opacity=".65"/><path d="M16.5 3.5a14.5 14.5 0 0 1 0 19"/></svg><span>SAYBOOKS</span></a>
-    <div class="links"><a href="/hostel">Mac &amp; iPhone</a><a href="/solo">Invoicing</a><a href="/hunt">Job hunt</a><a href="/personal">Finances</a><a href="/docs">Docs</a><a href="/notes">Notes</a></div>
-    <div class="auth"><a class="btn line small" href="/auth/google">Sign in</a><a class="btn solid small" href="/app?demo=1">Try it now</a></div>
+    <div class="links"><a href="/personal">Household books</a><a href="/solo">Invoicing</a><a href="/hostel">Mac &amp; iPhone</a><a href="/docs">Docs</a><a href="/notes">Notes</a></div>
+    <div class="auth"><a class="btn line small" href="/auth/google">Sign in</a><a class="btn solid small" href="/app?demo=home">Try it now</a></div>
   </nav>
 
   <header class="hero">
     <div>
-      <span class="kicker">Books you keep by talking</span>
-      <h1>Say it.<br><span class="hl">It's on the record.</span></h1>
-      <p class="lede">An invoice, a payment, a card statement. Say what happened and it's in your books, checked against rules that refuse a guess. In the cloud with Claude, or entirely on your Mac.</p>
+      <span class="kicker">For a household, or a business of one</span>
+      <h1>Books your AI keeps,<br><span class="hl">from your own statements.</span></h1>
+      <p class="lede">Hand Claude or ChatGPT a bank or card statement. It goes in whole, tied to the printed balances to the cent, or it is refused with the gap named. From there the accounts, the card, the loans, the bills and the tax year are on the record. No bank login, and nothing here can move money.</p>
       <div class="ctas">
-        <a class="btn solid" href="/app?demo=1">Try it now, no signup</a>
-        <a class="btn line" href="/hostel">Get it for Mac</a>
+        <a class="btn solid" href="/app?demo=home">See a made-up household, no signup</a>
       </div>
-      <p class="fine" data-who>The demo gives you private example books to poke at. Free, open source, and your books export any day.</p>
+      <p class="starts"><span>Or begin in your assistant, with the first steps typed in:</span>
+        <a class="btn line small" href="/go/personal-chatgpt" target="_blank" rel="noopener">Start in ChatGPT</a>
+        <a class="btn line small" href="/go/personal-claude" target="_blank" rel="noopener">Start in Claude</a></p>
+      <p class="fine" data-who>The demo is a private sandbox with three months of statements, a credit card, a mortgage and a car loan in it. Free, open source, and your books export any day.</p>
     </div>
-    <div class="hstage" aria-label="Saybooks on iPhone: the overview of the books, and the model asking before it adds a customer">
+    <div class="hstage" aria-label="A statement handed to the assistant, and the import refused because its rows do not add up to the printed balances">
       <div class="blob"></div>
       <div class="win"><div class="bar"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i><span class="url">saybooks.io/app</span></div><img src="/workbench.png?v=2" alt="Saybooks in the browser: the personal finances overview of the demo books" width="1300" height="812"></div>
-      <div class="phone p1"><img src="/phone-overview.png" alt="Saybooks on iPhone: spending this month, money owed, rows to review and subscriptions" width="506" height="1100"></div>
-      <div class="phone p2"><img src="/phone-approval.png" alt="Saybooks on iPhone: the model asks to add a new customer, with Decline and Allow" width="506" height="1100"></div>
-      <div class="chip"><b>REFUSED</b>Only a draft can be edited; INV-0001 is issued.</div>
+      <div class="ask">Here's the December checking statement.</div>
+      <div class="chip"><b>REFUSED</b>The rows do not reconcile: they sum to $3,625.33, but the statement moves $14,127.39 → $17,716.72, which is $3,589.33. Gap -$36.00.</div>
     </div>
   </header>
 
-  <section id="where">
-    <span class="kicker">Where your books live</span>
-    <h2>Two homes for the same books</h2>
-    <p class="sub">Same books, same rules, same record. The only question is where they sit, and you can change your mind later.</p>
-    <div class="fork">
-      <div class="door cloud">
-        <span class="tag">saybooks.io · in the cloud</span>
-        <h3>With the assistant you already use</h3>
-        <p>Add Saybooks to Claude as a connector and talk. Your books live on saybooks.io, and you can open them in any browser.</p>
-        <ul>
-          <li>Nothing to install. Sign in with Google and start.</li>
-          <li>Works with Claude, and with any assistant that speaks MCP.</li>
-          <li>Invite your bookkeeper or a partner, each with their own role.</li>
-          <li>Free. There is no paid plan yet.</li>
-        </ul>
-        <div class="foot">
-          <a class="btn solid" href="/app?demo=1">Try it now</a>
-          <a class="btn line" href="/docs#connect">Connect Claude</a>
-        </div>
-      </div>
-      <div class="door mac">
-        <span class="tag">Saybooks for Mac and iPhone</span>
-        <h3>On your Mac, and nowhere else</h3>
-        <p>The books, your documents and the model that reads them all stay on your Mac. Your iPhone asks from anywhere.</p>
-        <ul>
-          <li>A model runs on the Mac itself. What you type never reaches an AI company.</li>
-          <li>Ask questions, see your spending and invoices, and snap receipts from your iPhone.</li>
-          <li>Phone and Mac talk through your own iCloud, sealed. Apple carries it and cannot open it.</li>
-          <li>Nothing changes in your books until you tap Allow.</li>
-        </ul>
-        <div class="foot">
-          <a class="btn solid" href="/hostel">Get it for Mac</a>
-          <span class="pill sun">iPhone app: coming to the App Store</span>
-          <span class="req">Needs a Mac with Apple silicon. Free while it is new.</span>
-        </div>
-      </div>
-    </div>
-    <div class="move"><svg width="34" height="20" viewBox="0 0 34 20" fill="none" stroke="#7A5A00" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h26M24 1l5 5-5 5M31 14H5M10 9l-5 5 5 5"/></svg><span><b>Move any time, either way.</b> Export your books as one file and bring it in on the other side. The history and the audit trail come along.</span></div>
-  </section>
-
-  <section>
-    <div class="pocket">
+  <section id="household">
+    <div class="aud">
       <div>
-        <span class="kicker">Saybooks for iPhone</span>
-        <h2>Your books in your pocket, your Mac doing the work</h2>
-        <p class="sub">Pair your iPhone with the Mac once, by scanning a code. Then ask a question from anywhere, see where the money went, open an invoice's PDF, or photograph a receipt. When the model wants to change something, the phone asks you first.</p>
+        <span class="kicker">For your household</span>
+        <h2>Kept from the statements you already get</h2>
+        <p class="sub">One statement per account to begin. After that you just talk: "the mortgage statement came", "what is due this month?", "Acme paid my trip back".</p>
         <ul class="ticks">
-          <li><b>Sealed end to end.</b> Messages travel through your own iCloud account. Apple carries them and cannot open them.</li>
-          <li><b>Your Mac stays in charge.</b> The model and the books never leave it; the phone shows what the Mac sends.</li>
-          <li><b>Nothing changes until you allow it.</b> Every change waits for your Allow, with the numbers in words.</li>
+          <li><b>Counted once.</b> Paying the card from checking shows on both statements. The two sides are paired, so the move is neither spending nor income.</li>
+          <li><b>Loans that tie to the lender.</b> Each payment is split into principal, interest and escrow, and the balance is checked against the lender's, to the cent.</li>
+          <li><b>Bills, and what is due.</b> Everything coming up, against the cash you have. Approving a bill is refused to any agent; that decision stays yours.</li>
+          <li><b>The year, for whoever does your taxes.</b> Tag what matters and the year sums it and names the receipts still missing. Totals, not advice.</li>
         </ul>
-        <div class="ctas" style="margin-top:26px"><a class="btn solid" href="/hostel">See Saybooks for Mac and iPhone</a><span class="pill sun">Coming to the App Store</span></div>
+        <div class="ctas"><a class="btn solid" href="/personal">How household books work</a><a class="btn line" href="/app?demo=home">Open the demo household</a></div>
       </div>
-      <div class="phones">
-        <div class="phone"><img src="/phone-transactions.png" alt="Saybooks on iPhone: September transactions, three waiting for review" width="506" height="1100" loading="lazy"></div>
-        <div class="phone"><img src="/phone-invoices.png" alt="Saybooks on iPhone: invoices owed, oldest first, one overdue" width="506" height="1100" loading="lazy"></div>
+      <div>
+        <div class="replay" aria-label="A bill showing unpaid, already paid from checking">
+          <div class="cap"><span>Before you pay it twice</span><span>household</span></div>
+          <div class="r you"><span class="say">What's coming up this month?</span></div>
+          <div class="r ai"><span class="who ai">Claude</span><span class="say">Ten things in the next month, $6,149.83 together, against $28,140.39 in checking and savings. One looks wrong:</span><span class="warn">PG&amp;E's bill of <b>$236.80</b> shows unpaid past its due date, well above the usual $150.20. But checking <b>already paid exactly $236.80</b> to PG&amp;E, three days before it was due.</span><span class="say" style="margin-top:6px">Did you pay it online? Approving it is yours; then I'll record the payment against that row.</span></div>
+        </div>
+        <p class="replay-note">From the demo household. <a href="/notes/mortgage-and-car-loan">Tracking a mortgage and a car loan with AI</a></p>
       </div>
     </div>
   </section>
 
-  <section>
-    <div class="proof">
+  <section id="rules">
+    <span class="kicker">What keeps the books right</span>
+    <h2>Helpful is not the same as right</h2>
+    <p class="sub">Most AI tools fill a gap with a guess and call it done. Here the rules live in the books, not in the prompt, so they hold whichever model is talking. The refusals below are the system's own words, from a run against the demo household. More in <a href="/notes/bookkeeping-with-claude">bookkeeping with Claude: what it does, and the five things it can't</a>.</p>
+    <div class="grid2">
+      <div class="card rule"><div class="stage"><div class="shot">
+        <div class="row"><span class="t">09:41</span><span class="a ai">Claude</span><span>import statement · checking-december.pdf</span></div>
+        <div class="row"><span class="t">09:41</span><span class="no">REFUSED</span><span>The rows do not reconcile: they sum to $3,625.33, but the statement moves $14,127.39 → $17,716.72, which is $3,589.33. Gap -$36.00.</span></div>
+        <div class="row"><span class="t">09:43</span><span class="a ai">Claude</span><span>import statement · re-read, 4 rows · reconciled</span></div>
+        <div class="row"><span class="t">09:44</span><span class="no">REFUSED</span><span>The same file never goes in twice.</span></div>
+      </div></div><div class="body"><h3>It gets told no</h3><p>A statement lands whole or not at all. One misread amount and the import is refused, with the gap in the sentence. Nobody talks their way around it; somebody reads the statement again.</p></div></div>
+
+      <div class="card rule"><div class="stage"><div class="shot">
+        <div class="row"><span class="a ai">Claude</span><span>approve bill B-0005 · PG&amp;E $236.80</span></div>
+        <div class="row"><span class="no">REFUSED</span><span>purch_approve_bill is a person's act, never an agent's</span></div>
+        <div class="row"><span class="btnx">Approve</span><span class="tip">Yours, on the screen</span></div>
+        <div class="row"><span class="a hu">Maya</span><span>approved B-0005 · "paid online on the 14th"</span></div>
+      </div></div><div class="body"><h3>Some acts are yours alone</h3><p>Your assistant records what happened and prepares what is next. Approving a bill is a person's decision about their own money, and so is putting a vendor on autopay, whatever role the agent holds.</p></div></div>
+
+      <div class="card rule"><div class="stage"><div class="shot">
+        <div class="row"><span class="t">14:10</span><span class="a hu">Maya</span><span>add receipt · Home Depot $184.20 · "the fence, keep for taxes"</span></div>
+        <div class="row"><span class="t">16:02</span><span class="a ai">Claude</span><span>pair transfer · checking to savings $500.00</span></div>
+        <div class="row"><span class="t">16:02</span><span class="a ai">Claude</span><span>approve bill B-0005 · <span class="no">refused</span></span></div>
+        <div class="row"><span class="t">16:05</span><span class="a hu">Maya</span><span>export everything · JSON, audit log included</span></div>
+      </div></div><div class="body"><h3>Every act on the record</h3><p>Who did it, a person or an agent, what, when, and why. Refusals sit next to the acts that went through. Read the whole history, export all of it, or delete everything.</p></div></div>
+
+      <div class="card rule"><div class="stage"><div class="shot">
+        <div class="row"><span class="a ai">Claude</span><span>issue INV-0002 · $412.50 <span class="p">issued</span></span></div>
+        <div class="row"><span class="a hu">Peter</span><span>void INV-0002 · "carries a PO nobody gave" <span class="p void">void</span></span></div>
+        <div class="row"><span class="a ai">Claude</span><span>issue INV-0003 · $412.50, no PO <span class="p">issued</span></span></div>
+        <div class="row"><span class="t">INV-0002 stays on the record, burned.</span></div>
+      </div></div><div class="body"><h3>Nothing is quietly rewritten</h3><p>A statement row is what the bank printed and does not move. An issued invoice never changes; a mistake is a void with a reason and a fresh number. A receipt must add up to its own lines.</p></div></div>
+    </div>
+  </section>
+
+  <section id="business">
+    <div class="aud">
       <div>
-        <span class="kicker">What keeps the books right</span>
-        <h2>Helpful is not the same as right</h2>
-        <p class="sub">Most AI tools fill a gap with a guess and call it done. Here the rules live in the books, not in the prompt, so they hold whichever model is talking. More in <a href="/notes/bookkeeping-with-claude">bookkeeping with Claude: what it does, and the five things it can't</a>.</p>
-        <p class="sub" style="margin-top:0">This is a real exchange. The invoice went out; the change to it was refused, and the model said so instead of pretending.</p>
+        <span class="kicker">For a business of one</span>
+        <h2>Invoices out, statements in, the quarter for your accountant</h2>
+        <p class="sub">The same books carry a freelancer's year. Say what you did and for whom, and the invoice comes back numbered, with a link and a PDF. Payments are matched to it, bills wait for your approval, and the month goes to your accountant as a QuickBooks Online or Xero file.</p>
+        <ul class="ticks">
+          <li><b>Issued means issued.</b> A mistake on an invoice is a void with a reason and a fresh number, never an edit.</li>
+          <li><b>Who owes what, oldest first.</b> A reminder is drafted with the invoice's own figures, and you send it from your own mail.</li>
+          <li><b>How the quarter went.</b> A preliminary profit and loss and balance sheet, tied to your bank statements, before the accountant's close.</li>
+        </ul>
+        <div class="ctas"><a class="btn solid" href="/solo">Invoicing for freelancers</a><a class="btn line" href="/app?demo=solo">See a freelancer's books</a></div>
+        <p class="more">More than one person? Orders, purchasing, stock, bank reconciliation, sales tax and a month-end close run in the same system. <a href="/docs">How the larger books work</a>, or <a href="/app?demo=1">open the business demo</a>.</p>
       </div>
       <div>
       <div class="replay" aria-label="A replayed session: an invoice issued, then a change refused">
@@ -233,52 +226,49 @@
         <div class="r ai"><span class="who ai">Claude</span><span class="say">I can't change an issued invoice. If the amount is wrong, I can void INV-0001 with a reason and issue a corrected one. Shall I?</span></div>
         <div class="r trail"><span>7 acts on the record, 1 refused, 0 invented. <b>Every one with who and why.</b></span></div>
       </div>
-      <p class="replay-note">Every line came from the system, refusal included. <a href="/session/harborline">Read a full session</a></p>
-          </div>
-    </div>
-    <div class="grid2" style="margin-top:48px">
-      <div class="card rule"><div class="stage"><div class="shot">
-        <div class="row"><span class="t">09:41</span><span class="a ai">Claude</span><span>confirm order SO-0007</span></div>
-        <div class="row"><span class="t">09:41</span><span class="no">REFUSED</span><span>Credit check failed for Contoso. Order $6,200.00; available $4,800.00.</span></div>
-        <div class="row"><span class="t">09:52</span><span class="a hu">Sam</span><span>raise credit limit · "12 months on time"</span></div>
-        <div class="row"><span class="t">09:53</span><span class="a ai">Claude</span><span>confirm order SO-0007 · same rule, new facts</span></div>
-      </div></div><div class="body"><h3>It gets told no</h3><p>Every rule applies to the agent exactly as it applies to you. A refusal is one plain sentence with the numbers in it. Nobody talks their way around it; somebody changes the facts.</p></div></div>
-
-      <div class="card rule"><div class="stage"><div class="shot">
-        <div class="row"><span class="t">14:10</span><span class="a hu">Sam</span><span>record payment $1,500.00 · "bank feed, no remittance yet"</span></div>
-        <div class="row"><span class="t">16:02</span><span class="a ai">Claude</span><span>apply payment to INV-0041 · "AP clerk confirmed by phone"</span></div>
-        <div class="row"><span class="t">16:02</span><span class="a ai">Claude</span><span>update draft INV-0041 · <span class="no">refused</span></span></div>
-        <div class="row"><span class="t">16:05</span><span class="a hu">Sam</span><span>export everything · JSON, 9 tables</span></div>
-      </div></div><div class="body"><h3>Every act on the record</h3><p>Who did it, a person or an agent, what, when, and why. Refusals sit next to the acts that went through. Read the whole history, export all of it, or delete everything.</p></div></div>
-
-      <div class="card rule"><div class="stage"><div class="shot">
-        <div class="row"><span>Staged rows · Phoenix list · 38 qualified of 303</span></div>
-        <div class="row"><span class="a ai">Claude</span><span>judged 303 rows, a reason on every one</span></div>
-        <div class="row"><span class="btnx">Promote to accounts</span><span class="tip">A person's act, never an agent's</span></div>
-        <div class="row"><span class="a hu">Peter</span><span>promoted 38 · the verdict became each account's why</span></div>
-      </div></div><div class="body"><h3>Some acts are yours alone</h3><p>An agent can judge every row of a bought list. Only a person promotes one into the real list, sets what a campaign may claim, or marks a message as sent.</p></div></div>
-
-      <div class="card rule"><div class="stage"><div class="shot">
-        <div class="row"><span class="a ai">Claude</span><span>issue INV-0002 · $412.50 <span class="p">issued</span></span></div>
-        <div class="row"><span class="a hu">Peter</span><span>void INV-0002 · "carries a PO nobody gave" <span class="p void">void</span></span></div>
-        <div class="row"><span class="a ai">Claude</span><span>issue INV-0003 · $412.50, no PO <span class="p">issued</span></span></div>
-        <div class="row"><span class="t">INV-0002 stays on the record, burned.</span></div>
-      </div></div><div class="body"><h3>Issued means issued</h3><p>An issued invoice never changes; a mistake is a void with a reason and a fresh number. Statements land whole or not at all, reconciled to the printed balances. Receipts must add up to their own lines.</p></div></div>
+      <p class="replay-note">A real exchange. Every line came from the system, refusal included. <a href="/session/harborline">Read a full session</a></p>
+      </div>
     </div>
   </section>
 
-  <section>
-    <span class="kicker">Start here</span>
-    <h2>Six things people actually say</h2>
-    <p class="sub">Say the sentence, or click the button. It is the same act either way.</p>
-    <div class="grid3">
-      <a class="card start" href="/solo"><span class="who">Freelancers</span><h3>Invoice a client</h3><p>A numbered invoice, a link and a PDF. Any currency, your tax scheme. Who paid, who hasn't.</p><span class="say">"Invoice Meridian for the March consulting, $4,250, net 30."</span><span class="go">Start invoicing →</span></a>
-      <a class="card start" href="/personal"><span class="who">Anyone</span><h3>Read a card statement</h3><p>Every row lands with the printed balances, whole or not at all. Then: what am I paying for every month?</p><span class="say">"Here's my September statement. What am I subscribed to?"</span><span class="go">Keep household books →</span></a>
-      <a class="card start" href="/hunt"><span class="who">Open to work</span><h3>Track a job hunt</h3><p>Postings, applications, interviews, recruiters. It catches the same job reaching you twice.</p><span class="say">"The recruiter called. Interview Thursday at 2."</span><span class="go">Start tracking →</span></a>
-      <a class="card start" href="/app?demo=1"><span class="who">Small businesses</span><h3>Run order to cash</h3><p>Quotes, orders, shipments, invoices, payments, and a credit limit the agent cannot talk past.</p><span class="say">"Receive 20 Widget B and finish Northwind's order."</span><span class="go">Explore →</span></a>
-      <a class="card start" href="/app?demo=1"><span class="who">Sales</span><h3>Keep the list honest</h3><p>Accounts with sources, a bought list the agent judges and you promote, drafts you send yourself.</p><span class="say">"Tell me which rows of the Phoenix list are worth my time."</span><span class="go">Explore →</span></a>
-      <a class="card start" href="/docs#ledger"><span class="who">Anyone with an accountant</span><h3>See how the quarter went</h3><p>A preliminary profit and loss and balance sheet, then the month as a QuickBooks Online or Xero file for the accountant.</p><span class="say">"How did we do last quarter?"</span><span class="go">How the hand-over works →</span></a>
+  <section id="where">
+    <span class="kicker">Where your books live</span>
+    <h2>Two homes for the same books</h2>
+    <p class="sub">Same books, same rules, same record. The only question is where they sit, and you can change your mind later.</p>
+    <div class="fork">
+      <div class="door cloud">
+        <span class="tag">saybooks.io · in the cloud</span>
+        <h3>With the assistant you already use</h3>
+        <p>Add Saybooks from Claude's connector directory or ChatGPT's plugin directory and talk. Your books live on saybooks.io, and you can open them in any browser.</p>
+        <ul>
+          <li>Nothing to install. Sign in with Google and start.</li>
+          <li>In Claude's directory and in ChatGPT's, and by address in any assistant that speaks MCP.</li>
+          <li>Invite a partner or your bookkeeper, each with their own role.</li>
+          <li>Free. There is no paid plan yet.</li>
+        </ul>
+        <div class="foot">
+          <a class="btn solid" href="/go/personal-claude" target="_blank" rel="noopener">Start in Claude</a>
+          <a class="btn line" href="/go/personal-chatgpt" target="_blank" rel="noopener">Start in ChatGPT</a>
+          <span class="req">Or connect by address: <a href="/docs#connect">how to connect</a>.</span>
+        </div>
+      </div>
+      <div class="door mac">
+        <span class="tag">Saybooks for Mac</span>
+        <h3>On your Mac, and nowhere else</h3>
+        <p>The books, your documents and the model that reads them all stay on your Mac.</p>
+        <ul>
+          <li>A model runs on the Mac itself. What you type never reaches an AI company.</li>
+          <li>Drop a statement into a folder and a card offers to import it.</li>
+          <li>Nothing changes in your books until you click Allow.</li>
+          <li>An iPhone app that asks from anywhere is on the way.</li>
+        </ul>
+        <div class="foot">
+          <a class="btn solid" href="/hostel">Get it for Mac</a>
+          <span class="req">Needs a Mac with Apple silicon. Free while it is new.</span>
+        </div>
+      </div>
     </div>
+    <div class="move"><svg width="34" height="20" viewBox="0 0 34 20" fill="none" stroke="#7A5A00" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h26M24 1l5 5-5 5M31 14H5M10 9l-5 5 5 5"/></svg><span><b>Move any time, either way.</b> Export your books as one file and bring it in on the other side. The history and the audit trail come along.</span></div>
   </section>
 </div>
 
@@ -287,23 +277,14 @@
     <span class="kicker">Also in the box</span>
     <h2>The parts you notice later</h2>
     <div class="grid4 box" style="margin-top:36px;row-gap:34px">
-      <div><b>Receipts that add up</b>A receipt's lines must sum to its total, so a digit misread in a photo is read again, never stored.</div>
       <div><b>Statements whole</b>Rows reconcile to the printed opening and closing balance, or the import is refused with the gap named.</div>
-      <div><b>QuickBooks and Xero</b>Journal lines mapped to your accountant's chart. Every hand-over keeps its totals and the exact file.</div>
-      <div><b>Drafts you send</b>The agent writes, you send from your own mailbox. Nothing here can send anything.</div>
-      <div><b>You approve changes</b>On the Mac, every change can wait for your Allow, on the screen or on your phone.</div>
-      <div><b>An inbox folder</b>Drop a statement into a folder on your Mac and a card offers to import it.</div>
-      <div><b>The rules, published</b>Every area has a written spec, replayed on every build. <a href="/specs">Read them</a>.</div>
-      <div><b>Export and delete</b>Everything as one file, audit log included, any day. One button deletes a space for good.</div>
-      <div><b>Say it ahead of time</b>"The next five days are the Texas conference." The statement rows show it as a suggestion until you confirm.</div>
+      <div><b>Receipts that add up</b>A receipt's lines must sum to its total, so a digit misread in a photo is read again, never stored.</div>
       <div><b>Bills you approve</b>Your agent records what vendors send; only you approve paying, and your bank pays. What is due, against the cash you have.</div>
-      <div><b>Reminders you send</b>A friendly nudge for an overdue invoice, drafted in your voice with the invoice's own figures, sent from your own mail.</div>
-      <div><b>How the quarter went</b>A preliminary profit and loss and balance sheet, tied to your bank statements, before the accountant's close.</div>
-      <div><b>Orders you buy on</b>Purchase orders at the vendor's price, goods counted in, and a bill that does not match the order cannot be approved.</div>
-      <div><b>A month that stays closed</b>A checklist before the close, adjusting entries with a reason, and closed months that stop moving. A late change lands in the next open month.</div>
-      <div><b>A bank that ties</b>The statement against the books, every difference named: deposits matched to the payments they are, a check not cleared yet in transit, and a sign-off that is yours.</div>
-      <div><b>Sales tax, filed</b>The month's return from what you invoiced: taxed and untaxed sales, the tax at each rate, what credits gave back. You file it and record it; a late change is named on the next one.</div>
-      <div><b>What the stock is worth</b>The average of what you paid, never a typed cost. Each sale's cost and margin, counts with reasons, a value that ties to the books.</div>
+      <div><b>Say it ahead of time</b>"The next five days are the Texas conference." The statement rows show it as a suggestion until you confirm.</div>
+      <div><b>Reminders you send</b>A friendly nudge for an overdue invoice, drafted with the invoice's own figures, sent from your own mail.</div>
+      <div><b>QuickBooks and Xero</b>Journal lines mapped to your accountant's chart. Every hand-over keeps its totals and the exact file.</div>
+      <div><b>Any bank, any currency</b>A statement is the only thing it needs. Nothing links to your bank, and nothing holds a password.</div>
+      <div><b>Export and delete</b>Everything as one file, audit log included, any day. One button deletes a space for good.</div>
     </div>
   </div>
 </div>
@@ -317,10 +298,11 @@
         <p class="sub">Anything else: <a href="mailto:hello@saybooks.io">hello@saybooks.io</a> reaches the person who builds it.</p>
       </div>
       <div class="faq">
-        <details open><summary>Which one should I use, saybooks.io or the Mac app?</summary><p>If you already use Claude and are fine with your books on a server, saybooks.io: nothing to install, add it as a connector and talk. If your books should never sit in someone else's cloud, the Mac app: the books, your documents and the model all stay on your Mac. Both keep the same books under the same rules.</p></details>
+        <details open><summary>Why not just link my bank?</summary><p>Assistants can now link to a bank and show you where the money went. Saybooks does a different job: it keeps the books. Each statement is tied to its printed balances, a loan payment is split the way the lender prints it, bills and receipts are followed until they are settled, and the year is summed for whoever does your taxes. It needs only the statement, so it works with any bank, in any country and any currency, and nothing ever holds your bank login.</p></details>
+        <details><summary>Which one should I use, saybooks.io or the Mac app?</summary><p>If you already use Claude or ChatGPT and are fine with your books on a server, saybooks.io: nothing to install, add Saybooks from the assistant's directory and talk. If your books should never sit in someone else's cloud, the Mac app: the books, your documents and the model all stay on your Mac. Both keep the same books under the same rules.</p></details>
         <details><summary>Can I move my books from one to the other?</summary><p>Yes, either way. Export your books as one file, then bring that file into empty books on the other side. The history and the audit trail come along.</p></details>
-        <details><summary>Do I need a Claude subscription?</summary><p>For saybooks.io, a Claude plan that allows connectors is the easiest way in; anything that speaks MCP works too, and the web app needs no AI at all. The Mac app needs no subscription: the model runs on the Mac.</p></details>
-        <details><summary>Is it accounting software?</summary><p>Increasingly, yes. It keeps the operational record (invoices, receivables, orders, purchases, stock, reviewed spending, the bills you owe), and the books it derives from that record can be closed month by month, with adjusting entries and periods that stop moving once closed. If your accountant keeps QuickBooks Online or Xero, that ledger stays where it is: Saybooks hands over balanced journal lines as an import file.</p></details>
+        <details><summary>Do I need a paid AI plan?</summary><p>For saybooks.io you need an assistant that can add a connector: Claude or ChatGPT on a plan that allows them, or anything else that speaks MCP. The web app itself needs no AI at all. The Mac app needs no subscription: the model runs on the Mac.</p></details>
+        <details><summary>Is it accounting software?</summary><p>Increasingly, yes. It keeps the record (statements, spending, bills, loans, invoices, receivables) and the books it derives from that record can be closed month by month, with adjusting entries and periods that stop moving once closed. If your accountant keeps QuickBooks Online or Xero, that ledger stays where it is: Saybooks hands over balanced journal lines as an import file.</p></details>
         <details><summary>What does it cost?</summary><p>Nothing today. saybooks.io is free and there is no paid plan yet; when there is, prices change with twelve months' notice. The Mac app is free while it is new and will become a paid app later. Export works on every version, so your books never depend on a price.</p></details>
         <details><summary>What happens to my books if Saybooks disappears?</summary><p>Export takes everything, in JSON, audit log included, any day. The code is public under the AGPL and runs on a laptop.</p></details>
       </div>
@@ -331,7 +313,7 @@
     <div class="builders">
       <span class="kicker">For builders</span>
       <h2>One definition, both surfaces</h2>
-      <p>Every business act is declared once. From it Saybooks derives the tool the agent sees over MCP, the form a person sees, the rule that can refuse either, and the audit row. The two cannot drift; a contract test fails the build if they do.</p>
+      <p>Every act is declared once. From it Saybooks derives the tool the agent sees over MCP, the form a person sees, the rule that can refuse either, and the audit row. The two cannot drift; a contract test fails the build if they do. Every area has a written spec, replayed on every build.</p>
       <div class="ctas"><a class="btn solid" href="https://github.com/alviso/saybooks">GitHub · AGPL-3.0</a><a class="btn line" href="/specs">Read the specs</a><a class="btn line" href="/notes/local-models">Small model, smart MCP</a></div>
       <div class="numbers">
         <div><b>236</b><span>commands, each declared once</span></div>
@@ -345,16 +327,16 @@
 
   <div class="close">
     <h2>Say it. <span class="hl">It's on the record.</span></h2>
-    <p>Free, open source, and yours to export any day. Start in the browser, or keep it all on your Mac.</p>
-    <div class="ctas"><a class="btn solid" href="/app?demo=1">Try it now, no signup</a><a class="btn line" href="/hostel">Get it for Mac</a></div>
+    <p>Free, open source, and yours to export any day. Start with one statement.</p>
+    <div class="ctas"><a class="btn solid" href="/app?demo=home">See a made-up household, no signup</a><a class="btn line" href="/hostel">Get it for Mac</a></div>
   </div>
 </div>
 
 <footer class="site">
   <div class="wrap">
     <div class="fcols">
-      <div><a class="mark" href="/"><svg width="18" height="21" viewBox="0 0 22 26" fill="none" stroke="#6BBF8C" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4.5 10a5 5 0 0 1 0 6" opacity=".35"/><path d="M10.5 7a9.5 9.5 0 0 1 0 12" opacity=".65"/><path d="M16.5 3.5a14.5 14.5 0 0 1 0 19"/></svg><span>SAYBOOKS</span></a><p>Books you keep by talking, under rules that refuse a guess, with every act on the record. Built in Portland, Oregon by <a href="/about">Peter Varga</a>.</p></div>
-      <div><b>Books</b><a href="/solo">Invoicing</a><a href="/hunt">Job hunt</a><a href="/personal">Personal finances</a><a href="/app?demo=1">Order to cash</a><a href="/app?demo=1">CRM and prospects</a><a href="/docs#ledger">Ledger hand-over</a></div>
+      <div><a class="mark" href="/"><svg width="18" height="21" viewBox="0 0 22 26" fill="none" stroke="#6BBF8C" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4.5 10a5 5 0 0 1 0 6" opacity=".35"/><path d="M10.5 7a9.5 9.5 0 0 1 0 12" opacity=".65"/><path d="M16.5 3.5a14.5 14.5 0 0 1 0 19"/></svg><span>SAYBOOKS</span></a><p>Books your AI keeps from your own statements, under rules that refuse a guess, with every act on the record. Built in Portland, Oregon by <a href="/about">Peter Varga</a>.</p></div>
+      <div><b>Books</b><a href="/personal">Household books</a><a href="/solo">Invoicing</a><a href="/docs#ledger">Ledger hand-over</a><a href="/app?demo=1">Order to cash</a><a href="/app?demo=1">CRM and prospects</a><a href="/hunt">Job hunt tracker</a></div>
       <div><b>Get it</b><a href="/app?demo=1">saybooks.io</a><a href="/hostel">Mac and iPhone</a><a href="/docs#connect">Claude connector</a><a href="/docs#local">Your own server</a><a href="https://github.com/alviso/saybooks">Source code</a></div>
       <div><b>Read</b><a href="/docs">Docs</a><a href="/specs">Specs</a><a href="/notes">Notes</a><a href="/notes/local-models">Local models</a><a href="/session/harborline">A full session</a></div>
       <div><b>Company</b><a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/support">Support</a><a href="https://portlandaiworks.com/">Portland AI Works</a><a href="mailto:hello@saybooks.io">hello@saybooks.io</a></div>
