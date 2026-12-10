@@ -6,10 +6,11 @@
  * person with no books and no connection yet; the rest assumes the household tools are there.
  */
 const CHATGPT_LISTING = 'https://chatgpt.com/plugins/plugin_asdk_app_6ae8d4c308d88191b4598bc361b1954a';
+const CLAUDE_LISTING = 'https://claude.ai/directory/connectors/saybooks';
 
 const connect = {
   chatgpt: `add Saybooks from ${CHATGPT_LISTING}`,
-  claude: 'add it to Claude as a custom connector (Customize, Connectors, Add, or claude.ai/customize/connectors) named household, with the URL https://saybooks.io/mcp/household',
+  claude: `add Saybooks from ${CLAUDE_LISTING}`,
 };
 
 const household = (assistant) => `Keep my household's books with Saybooks, from my own bank and card statements.
@@ -27,4 +28,4 @@ const START = {
   '/go/personal-claude': `https://claude.ai/new?q=${encodeURIComponent(household('claude'))}`,
 };
 
-module.exports = { START, household, CHATGPT_LISTING };
+module.exports = { START, household, CHATGPT_LISTING, CLAUDE_LISTING };
