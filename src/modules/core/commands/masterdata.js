@@ -78,7 +78,7 @@ defineCommand({
     db.prepare('INSERT INTO item (id,name,unit_price,on_hand,stocked,tax_rate_bp,created_at) VALUES (?,?,?,?,?,?,?)')
       .run(a.sku, a.name, a.unit_price, a.on_hand || 0, a.stocked === false ? 0 : 1, a.tax_rate_bp || 0, at);
     // Opening stock is a move like any other, so the moves always add up to what is on hand.
-    if (a.stocked !== false && a.on_hand > 0) db.prepare("INSERT INTO stock_move (item_id,date,qty,kind,note,created_at) VALUES (?,?,?,'opening',?,?)").run(a.sku, at.slice(0, 10), a.on_hand, 'opening quantity', at);
+    if (a.stocked !== false && a.on_hand > 0) db.prepare("INSERT INTO stock_move (item_id,date,qty,kind,note,created_at) VALUES (?,?,?,'opening',?,?)").run(a.sku, H.dayOf(at), a.on_hand, 'opening quantity', at);
     return H.get('item', a.sku);
   },
 });
@@ -216,6 +216,7 @@ only the first time.`,
     tax_label: f.text('What the tax is called on documents: GST, VAT, Sales tax, ÁFA, DPH.', { label: 'Tax name' }),
     tax_rate_bp: f.int('Default tax rate in basis points (1500 = 15%). Applied to every line unless the line says otherwise. Only meaningful when registered.', { label: 'Default tax rate (bp)' }),
     tax_registered: f.bool('Registered for the tax (GST/VAT)? Pass it explicitly either way — false is an answer, the setup checklist stays open until one is given. Unregistered businesses cannot put tax on a line; registered ones print TAX INVOICE and their tax id.', { label: 'Tax registered' }),
+    tax_registered_from: f.date('The day the registration took effect, as the agency\'s letter says. Tax on purchases before it is not claimed, and a return that spans it starts on it. Leave it out when the business was registered from the start; an empty string clears it.', { label: 'Tax registered from' }),
     tax_id_label: f.text('How the tax id is captioned on documents: GST No., IRD number, VAT ID, EIN. Defaults to "Tax ID".', { label: 'Tax id caption' }),
     number_format: f.text('Invoice numbering. Tokens: {NNNN} the sequence (width = number of Ns), {YYYY} or {YY} the year of issue. Default INV-{NNNN}; INV-{YYYY}-{NNN} restarts each year.', { label: 'Invoice number format' }),
   },
@@ -229,6 +230,17 @@ only the first time.`,
     }
     if (a.tax_rate_bp !== undefined) next.tax_rate_bp = a.tax_rate_bp;
     if (a.tax_registered !== undefined) { next.tax_registered = a.tax_registered ? 1 : 0; next.tax_decided = 1; }
+    if (a.tax_registered_from !== undefined) {
+      const d = a.tax_registered_from === '' || a.tax_registered_from === null ? null : String(a.tax_registered_from).trim();
+      const t = d ? Date.parse(`${d}T00:00:00Z`) : 0;
+      if (d && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== d)) throw new Rejected(`tax_registered_from is a date, YYYY-MM-DD; got "${a.tax_registered_from}".`);
+      next.tax_registered_from = d;
+    }
+    // A registration date belongs to a registration: unregistered, there is none to keep.
+    if (!next.tax_registered && next.tax_registered_from) {
+      if (a.tax_registered_from) throw new Rejected('A registration date needs a registration: pass tax_registered true with it.');
+      next.tax_registered_from = null;
+    }
     // Country and currency codes: short, upper-case, and the currency set must contain the default.
     if (next.country) { next.country = next.country.toUpperCase(); if (!/^[A-Z]{2}$/.test(next.country)) throw new Rejected('country is a two-letter ISO 3166 code, e.g. NZ.'); }
     if (next.currency) { next.currency = next.currency.toUpperCase(); if (!H.CUR_RE.test(next.currency)) throw new Rejected('currency is a three-letter ISO 4217 code, e.g. NZD.'); }
@@ -256,15 +268,15 @@ only the first time.`,
       const fmtRe = /^[A-Za-z0-9._/\-]*(\{YYYY\}|\{YY\})?[A-Za-z0-9._/\-]*\{N+\}[A-Za-z0-9._/\-]*$/;
       if (!fmtRe.test(next.number_format)) throw new Rejected('number_format needs exactly one {N…} sequence token, optionally one {YYYY} or {YY}, and letters, digits, - . / around them. Example: INV-{YYYY}-{NNN}.');
     }
-    db.prepare(`INSERT INTO company_profile (id,name,address,tax_id,payment_instructions,footer_note,country,currency,currencies,tax_label,tax_rate_bp,tax_registered,tax_id_label,number_format,tax_decided,updated_at)
-                VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    db.prepare(`INSERT INTO company_profile (id,name,address,tax_id,payment_instructions,footer_note,country,currency,currencies,tax_label,tax_rate_bp,tax_registered,tax_registered_from,tax_id_label,number_format,tax_decided,updated_at)
+                VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(id) DO UPDATE SET name=excluded.name, address=excluded.address, tax_id=excluded.tax_id,
                   payment_instructions=excluded.payment_instructions, footer_note=excluded.footer_note,
                   country=excluded.country, currency=excluded.currency, currencies=excluded.currencies, tax_label=excluded.tax_label,
-                  tax_rate_bp=excluded.tax_rate_bp, tax_registered=excluded.tax_registered, tax_id_label=excluded.tax_id_label,
+                  tax_rate_bp=excluded.tax_rate_bp, tax_registered=excluded.tax_registered, tax_registered_from=excluded.tax_registered_from, tax_id_label=excluded.tax_id_label,
                   number_format=excluded.number_format, tax_decided=excluded.tax_decided, updated_at=excluded.updated_at`)
       .run(next.name, next.address ?? null, next.tax_id ?? null, next.payment_instructions ?? null, next.footer_note ?? null,
-           next.country ?? null, next.currency ?? null, next.currencies ?? null, next.tax_label ?? null, next.tax_rate_bp ?? 0, next.tax_registered ? 1 : 0,
+           next.country ?? null, next.currency ?? null, next.currencies ?? null, next.tax_label ?? null, next.tax_rate_bp ?? 0, next.tax_registered ? 1 : 0, next.tax_registered_from ?? null,
            next.tax_id_label ?? null, next.number_format ?? null, next.tax_decided ? 1 : 0, at);
     const { logo, ...profile } = db.prepare('SELECT * FROM company_profile WHERE id = 1').get();
     return { ...profile, tax_registered: !!profile.tax_registered, tax_decided: !!profile.tax_decided, currencies: H.locale().currencies, has_logo: !!logo };

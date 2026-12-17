@@ -245,7 +245,7 @@ job-hunt space.`,
       { key: 'name', done: !!p.name, ask: "What is the business called, as it should print on an invoice? (A personal trading name is fine.)", set_with: 'core_set_company_profile { name }' },
       { key: 'country', done: !!p.country, ask: 'Which country is the business in? Two letters is enough (NZ, US, CZ). It decides how dates and amounts print.', set_with: 'core_set_company_profile { country }' },
       { key: 'currency', done: !!p.currency, ask: 'Which currency do you bill in most? And are there others you sometimes invoice in?', set_with: 'core_set_company_profile { currency, currencies }' },
-      { key: 'tax', done: !!p.tax_decided, ask: loc.country === 'NZ' ? 'Are you registered for GST? If yes, the rate is 15% unless you tell me otherwise.' : 'Are you registered for a sales tax or VAT (GST, VAT, ÁFA, DPH)? If yes: what is it called and what is the default rate?', set_with: 'core_set_company_profile { tax_registered, tax_label, tax_rate_bp, tax_id_label }' },
+      { key: 'tax', done: !!p.tax_decided, ask: loc.country === 'NZ' ? 'Are you registered for GST, and since when? The rate is 15% unless you tell me otherwise.' : 'Are you registered for a sales tax or VAT (GST, VAT, ÁFA, DPH)? If yes: what is it called, what is the default rate, and since when?', set_with: 'core_set_company_profile { tax_registered, tax_registered_from, tax_label, tax_rate_bp, tax_id_label }' },
       { key: 'address', done: !!p.address, ask: 'What is the address as it should print under the business name?', set_with: 'core_set_company_profile { address }' },
       { key: 'payment_instructions', done: !!p.payment_instructions, ask: 'How do clients pay you? Bank name, account number, and any reference they should quote — this prints on every invoice.', set_with: 'core_set_company_profile { payment_instructions }' },
       { key: 'tax_id', done: !!p.tax_id, optional: true, ask: 'Do you want a tax id printed (IRD number, VAT ID, EIN)? If so, what is it and how should it be captioned?', set_with: 'core_set_company_profile { tax_id, tax_id_label }' },
@@ -274,7 +274,7 @@ read({
   handler: (a) => {
     const p = H.db().prepare('SELECT * FROM company_profile WHERE id = 1').get();
     const loc = H.locale();
-    if (!p) return { name: null, address: null, tax_id: null, payment_instructions: null, footer_note: null, country: null, currency: loc.currency, currencies: loc.currencies, tax_label: null, tax_rate_bp: 0, tax_registered: false, tax_id_label: null, number_format: null, has_logo: false, set: false };
+    if (!p) return { name: null, address: null, tax_id: null, payment_instructions: null, footer_note: null, country: null, currency: loc.currency, currencies: loc.currencies, tax_label: null, tax_rate_bp: 0, tax_registered: false, tax_registered_from: null, tax_id_label: null, number_format: null, has_logo: false, set: false };
     const { logo, ...p2 } = p;
     const rest = { ...p2, currency: loc.currency, currencies: loc.currencies, tax_registered: !!p2.tax_registered, tax_decided: !!p2.tax_decided };
     const m = logo ? /^data:([^;]+);base64,([\s\S]*)$/.exec(logo) : null;

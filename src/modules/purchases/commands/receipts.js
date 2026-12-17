@@ -13,7 +13,8 @@ defineCommand({
 TOO when the receipt prints them, tax as its own line: they must add up to the total, and that
 check is what catches a misread digit in a photo, the same way a statement's printed balances
 catch a misread row. If the lines do not add up, the receipt is refused and you look again; never
-adjust a number to make it fit. Then look at the candidates and match with purch_match_receipt,
+adjust a number to make it fit. For a business registered for GST or VAT, pass tax, the tax the
+receipt prints: matching hands it to the row it pays for. Then look at the candidates and match with purch_match_receipt,
 with a reason. An unmatched receipt is a visible state, not an error.`,
   effects: ['receipt recorded, unmatched'],
   args: {
@@ -23,6 +24,7 @@ with a reason. An unmatched receipt is a visible state, not an error.`,
     date: { ...f.date('Receipt date.'), required: true },
     total: { ...f.money('The total on the receipt, positive.'), required: true },
     currency: { ...f.text('ISO 4217 code.'), required: true },
+    tax: f.money('For a business registered for GST or VAT: the tax the receipt prints, inside its total; 0 when it prints none. Matching hands it to the row.'),
     lines: f.lines({
       description: { ...f.text('The line as printed.'), required: true },
       amount: { ...f.money('The line amount, positive.'), required: true },
@@ -48,9 +50,10 @@ with a reason. An unmatched receipt is a visible state, not an error.`,
     }
     // P-26: as the receipt states them; never worked out from a store's usual policy.
     for (const k of ['return_by', 'warranty_until']) if (a[k] != null) { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a[k]))) throw new Rejected(`${k} is a date, YYYY-MM-DD.`); if (a[k] < a.date) throw new Rejected(`${k} (${a[k]}) is before the receipt's own date (${a.date}).`); }
+    const tax = a.tax == null ? null : V.checkTax(a.tax, a.total, cur, 'The receipt', a.date);   // P-29: as printed
     const id = H.nextId('R', 'purch_receipt');
-    db.prepare('INSERT INTO purch_receipt (id,name,hash,vendor,date,total,currency,note,return_by,warranty_until,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-      .run(id, a.name, hash, a.vendor || null, a.date, a.total, cur, a.note || null, a.return_by || null, a.warranty_until || null, at, at);
+    db.prepare('INSERT INTO purch_receipt (id,name,hash,vendor,date,total,currency,note,return_by,warranty_until,created_at,updated_at,tax) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(id, a.name, hash, a.vendor || null, a.date, a.total, cur, a.note || null, a.return_by || null, a.warranty_until || null, at, at, tax);
     const r = V.receiptView(id);
     const candidates = V.receiptCandidates(r);
     return { ...r, candidates, note: candidates.length ? `${candidates.length} candidate row${candidates.length > 1 ? 's' : ''} — match with purch_match_receipt and a reason.` : 'No row on record matches this total within seven days; leave it unmatched or import the statement it belongs to.' };
@@ -83,7 +86,22 @@ defineCommand({
     if (!a.override && diff > 1) throw new Rejected(`The receipt total ${H.money(r.total, r.currency)} is not the row's ${H.money(-t.amount, t.currency)}. If it truly belongs (split payment, tip), pass override with the reason (P-7).`);
     if (!a.override && days > 7) throw new Rejected(`${r.id} is dated ${r.date}, ${t.id} ${t.date} — ${Math.round(days)} days apart. Pass override with the reason if it truly belongs (P-7).`);
     db.prepare('UPDATE purch_receipt SET transaction_id = ?, updated_at = ? WHERE id = ?').run(t.id, at, r.id);
-    return V.receiptView(r.id);
+    // P-29: the receipt's tax goes to its row when the receipt is the whole of it, unless the row already
+    // says what its tax is or cannot carry any. Otherwise the match stands and the note says why.
+    let note = null;
+    if (r.tax != null) {
+      const block = V.taxBlock(t) || V.beforeRegistration(r.date, r.id);
+      if (t.tax != null || V.splitsOf(t.id).length) { if ((t.tax || 0) !== r.tax) note = `${t.id} already says its tax is ${H.money(t.tax || 0, t.currency)}; the receipt prints ${H.money(r.tax, r.currency)}. Review the row with the right figure.`; }
+      else if (block) note = `${block} The receipt's tax stays with the receipt.`;
+      else if (diff > 1) note = `The receipt's total is not ${t.id}'s, so its tax (${H.money(r.tax, r.currency)}) is not this row's: review ${t.id} with the tax for this payment.`;
+      else {
+        try {
+          db.prepare('UPDATE purch_transaction SET tax = ?, tax_from = ? WHERE id = ?').run(V.checkTax(r.tax, -t.amount, t.currency, `${t.id}`), r.id, t.id);
+          note = `${t.id} carries the receipt's tax, ${H.money(r.tax, r.currency)}.`;
+        } catch (e) { if (!(e instanceof Rejected)) throw e; note = `${t.id} does not take the receipt's tax: ${e.message}`; }
+      }
+    }
+    return { ...V.receiptView(r.id), ...(note ? { note } : {}) };
   },
 });
 
@@ -100,6 +118,9 @@ defineCommand({
     const r = H.need('purch_receipt', a.receipt_id, 'receipt');
     if (!r.transaction_id) throw new Rejected(`${r.id} is not matched to anything.`);
     db.prepare('UPDATE purch_receipt SET transaction_id = NULL, updated_at = ? WHERE id = ?').run(at, r.id);
+    // The tax came with the receipt, so it goes with it, and so does a split of it into parts.
+    if (db.prepare('UPDATE purch_transaction SET tax = NULL, tax_from = NULL WHERE id = ? AND tax_from = ?').run(r.transaction_id, r.id).changes)
+      db.prepare('UPDATE purch_split SET tax = NULL WHERE transaction_id = ?').run(r.transaction_id);
     return V.receiptView(r.id);
   },
 });

@@ -30,6 +30,7 @@ const mod = R.defineModule({
     'Files never live here — a source or a receipt is its hash and its facts.',
     'A standing rule suggests, never books: matching rows stay unreviewed until a person confirms them.',
     'A bill is a record, never a payment: only a person approves paying it, and a payment is recorded after it happened.',
+    'Tax on a purchase is what the supplier printed, never worked out from a rate; only a registered business claims it, in its own currency, on money out, and not before the registration began.',
   ],
   doctrine: `AGENT FIRST. You read the file — bank statement, card statement, receipt photo —
 and hand over what it says. The module checks it and keeps it. Nothing here parses.
@@ -79,6 +80,15 @@ person approves paying it; tell them it is waiting and show purch_payables (what
 the cash on the latest statement). When they say they paid it, record the payment with the day
 it went and link the statement row that shows it. Nothing here pays anything.
 
+Tax on purchases: a business registered for GST or VAT claims back the tax inside what it buys
+(purch_vocabulary says whether it is registered). Give each spending row its tax as the supplier's
+invoice or receipt prints it (tax in purch_review_transaction or the batch, 0 when it prints none);
+a bill's or a matched receipt's tax goes to the row that paid it, and a split row's tax is its
+parts'. Never work it out from the rate: a row whose tax nobody has seen stays without it, and the
+tax return (tax_return) names it. When the company profile says the registration began part-way
+(tax_registered_from), nothing dated before that day carries tax: leave it out. The books post the
+tax to Sales Tax Payable and the rest to the category; a refund gives the same share of the tax back.
+
 Subscriptions: purch_declare_subscription from a charge you have seen; the record then
 confirms it month by month. A missed period is shown, never assumed; two make it lapsed.
 Money is integer minor units; sums are per currency and never cross.`,
@@ -86,7 +96,7 @@ Money is integer minor units; sums are per currency and never cross.`,
               approve_bill: 'purch_approve_bill', reject_bill: 'purch_reject_bill', record_bill_payment: 'purch_record_bill_payment' },
   env_argmap: { transaction: 'transaction_id', bill: 'bill_id' },
   implements: {
-    area: 'purchases', spec: '1.0',
+    area: 'purchases', spec: '1.1',
     argmap: { transaction: 'transaction_id', receipt: 'receipt_id', subscription: 'subscription_id', source: 'source_id', rule: 'rule_id', bill: 'bill_id' },
     acts: {
       import_statement: 'purch_import_statement', discard_source: 'purch_discard_source', review_transaction: 'purch_review_transaction', review_batch: 'purch_review_batch', split_transaction: 'purch_split_transaction', set_vendor: 'purch_set_vendor', vocabulary: 'purch_vocabulary', rename_category: 'purch_rename_category',
@@ -104,7 +114,7 @@ Money is integer minor units; sums are per currency and never cross.`,
       add_bill: 'purch_add_bill', approve_bill: 'purch_approve_bill', record_bill_payment: 'purch_record_bill_payment', reject_bill: 'purch_reject_bill', bills: 'purch_bills', payables: 'purch_payables',
     },
   },
-  api: { views: V, journalLines: V.journalLines, journalOmitted: V.journalOmitted, mappableKeys: V.mappableKeys, statementAccounts: V.statementAccounts, unpaidBills: V.unpaidBills, statementRows: V.statementRows,
+  api: { views: V, journalLines: V.journalLines, inputTaxLines: V.inputTaxLines, journalOmitted: V.journalOmitted, mappableKeys: V.mappableKeys, statementAccounts: V.statementAccounts, unpaidBills: V.unpaidBills, statementRows: V.statementRows,
     /** bankrec's door to a row it matched: reviewed as money recorded elsewhere (a transfer with no other side), and back. */
     /** Another area's door to the register: the account a loan lives under, added if new. */
     ensureAccount(db, { name, kind, currency, institution }, at) {

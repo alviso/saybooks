@@ -184,7 +184,7 @@ Nothing is categorised here; review follows.`,
       if (!/^[a-z0-9][a-z0-9._:-]{7,159}$/.test(hash)) throw new Rejected('With rows, hash is required: at least 8 characters of letters, digits, . _ : - (a content hash, the file name, or the statement id plus period). With text it is computed for you.');
     }
     const dup = db.prepare('SELECT id, name, created_at FROM purch_source WHERE hash = ?').get(hash);
-    if (dup) throw new Rejected(`This statement is already imported as ${dup.id} (${dup.name}, ${dup.created_at.slice(0, 10)}). The same file never goes in twice (P-4).`);
+    if (dup) throw new Rejected(`This statement is already imported as ${dup.id} (${dup.name}, ${H.dayOf(dup.created_at)}). The same file never goes in twice (P-4).`);
     const cur = String(a.currency).toUpperCase(); if (!H.CUR_RE.test(cur)) throw new Rejected('currency is a three-letter ISO 4217 code.');
     const rows = a.rows?.length ? a.rows : parseStatementText(a.text, { period_start: a.period_start, period_end: a.period_end, opening_balance: a.opening_balance, currency: cur });
     if (!rows.length) throw new Rejected(a.text ? 'No line in the text starts with a date, so no row could be read. A row is a date, a description and an amount on one line.' : 'A statement with no rows is not a statement.');

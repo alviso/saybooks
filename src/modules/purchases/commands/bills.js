@@ -36,6 +36,7 @@ function addBill(db, a, { at, actor }) {
   if (due < a.bill_date) throw new Rejected(`The bill is due (${due}) before its own date (${a.bill_date}). Read the dates again.`);
   const cur = (a.currency ? String(a.currency).trim().toUpperCase() : (H.locale().currency || 'USD'));
   if (!/^[A-Z]{3}$/.test(cur)) throw new Rejected(`"${a.currency}" is not a currency code; use three letters, as printed (USD, EUR).`);
+  const tax = a.tax == null ? null : V.checkTax(a.tax, a.amount, cur, 'The bill', a.bill_date);   // P-29: as printed
   const v = vendorFor(db, name, at);
   const number = a.number && String(a.number).trim() ? String(a.number).trim() : null;
   if (number) {
@@ -46,9 +47,9 @@ function addBill(db, a, { at, actor }) {
     if (twin) throw new Rejected(`This looks like ${twin.id}: same vendor, amount and date. If it really is another bill, record its number.`);
   }
   const id = H.nextId('B', 'purch_bill');
-  db.prepare(`INSERT INTO purch_bill (id,vendor_id,number,bill_date,due_date,amount,currency,category,description,file_name,file_hash,status,created_by,created_at,updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,'open',?,?,?)`).run(id, v.id, number, a.bill_date, due, a.amount, cur, a.category ? String(a.category).trim() : null,
-    a.description || null, a.file_name || null, a.file_hash || null, actor || null, at, at);
+  db.prepare(`INSERT INTO purch_bill (id,vendor_id,number,bill_date,due_date,amount,currency,category,description,file_name,file_hash,status,created_by,created_at,updated_at,tax)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,'open',?,?,?,?)`).run(id, v.id, number, a.bill_date, due, a.amount, cur, a.category ? String(a.category).trim() : null,
+    a.description || null, a.file_name || null, a.file_hash || null, actor || null, at, at, tax);
   return V.billView(id);
 }
 
@@ -60,7 +61,8 @@ defineCommand({
   summary: 'Record a bill a vendor sent: who, their number, the dates, the amount. It waits for a person to approve paying it; nothing is paid from here.',
   doctrine: `You were handed a vendor's invoice (a PDF, a photo, an email). Record what it says:
 the vendor's name, their invoice number, the bill date, the due date (or the days they give),
-the amount and currency as printed, and the category in the person's words. Never invent a
+the amount and currency as printed (and for a business registered for GST or VAT, the tax the
+bill prints, which the statement row that pays it then carries), and the category in the person's words. Never invent a
 number or a date; empty beats guessed. The same vendor and number is refused a second time, so
 a bill forwarded twice is caught. Then tell the person it is waiting for their approval: only
 a person approves paying a bill (purch_approve_bill), and the payment itself happens in their
@@ -73,6 +75,7 @@ bank. purch_payables shows what is coming due against the cash on their latest s
     due_date: f.date('When it is due, as printed.'),
     terms_days: f.int('Or the days the bill gives (30 for net 30), when it prints no due date.'),
     amount: { ...f.money('The total due, as printed.'), required: true },
+    tax: f.money('For a business registered for GST or VAT: the tax inside the total, as the bill prints it; 0 when it prints none.'),
     currency: f.text('ISO 4217, as printed. Defaults to the company currency.'),
     category: f.text('What it is for, in the person\'s words (supplies, contractor, rent).'),
     description: f.text('A line about it, if the bill has one.'),
@@ -167,14 +170,21 @@ currency must match and it must be money out. An unreviewed row is reviewed as t
     if (b.status === 'open') db.prepare('UPDATE purch_bill SET approved_by = ?, approved_at = ?, approval_note = ? WHERE id = ?').run(actor || null, at, 'approved by recording the payment', b.id);
     db.prepare("UPDATE purch_bill SET status = 'paid', paid_at = ?, paid_method = ?, paid_reference = ?, transaction_id = ?, updated_at = ? WHERE id = ?")
       .run(a.paid_at, a.method || null, a.reference || null, tx ? tx.id : null, at, b.id);
-    let reviewed = false;
+    let reviewed = false, taxNote = '';
     if (tx && tx.status === 'unreviewed') {
       db.prepare("UPDATE purch_transaction SET status = 'purchase', category = COALESCE(category, ?), vendor_id = COALESCE(vendor_id, ?), note = COALESCE(note, ?), reviewed_at = ? WHERE id = ?")
         .run(b.category, b.vendor_id, `paid ${b.id}${b.number ? ' (' + b.number + ')' : ''}`, at, tx.id);
       reviewed = true;
     }
+    // P-29: the bill is the tax invoice; the row that paid it carries its tax unless it already says otherwise.
+    if (tx && b.tax != null) {
+      const row = H.get('purch_transaction', tx.id), block = V.taxBlock(row) || V.beforeRegistration(b.bill_date, b.id);
+      if (row.tax != null || V.splitsOf(row.id).length) { if ((row.tax || 0) !== b.tax) taxNote = ` ${row.id} already says its tax is ${H.money(row.tax || 0, row.currency)}; the bill prints ${H.money(b.tax, b.currency)}. Review the row with the right figure.`; }
+      else if (block) taxNote = ` ${block}`;
+      else { db.prepare('UPDATE purch_transaction SET tax = ?, tax_from = ? WHERE id = ?').run(b.tax, b.id, row.id); taxNote = ` ${row.id} carries the bill's tax, ${H.money(b.tax, b.currency)}.`; }
+    }
     const v = V.billView(b.id);
-    return { ...v, row_reviewed: reviewed, note: `${v.name} recorded as paid on ${a.paid_at}${tx ? `, shown by ${tx.id}${reviewed ? ', which is now reviewed as the bill says' : ''}` : ''}.` };
+    return { ...v, row_reviewed: reviewed, note: `${v.name} recorded as paid on ${a.paid_at}${tx ? `, shown by ${tx.id}${reviewed ? ', which is now reviewed as the bill says' : ''}` : ''}.${taxNote}` };
   },
 });
 

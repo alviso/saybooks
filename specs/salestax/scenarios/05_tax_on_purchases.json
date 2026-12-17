@@ -1,0 +1,134 @@
+{
+ "name": "tax on purchases comes off what is due",
+ "spec": "salestax@0.2",
+ "today": "2099-08-20",
+ "notes": "TAX-9: a registered business's return takes off the tax paid on purchases, as the purchases area posts it.",
+ "env": [
+  [
+   "set_company_profile",
+   {
+    "name": "Kauri Consulting",
+    "address": "8 Kauri Rd, Auckland",
+    "country": "NZ",
+    "currency": "NZD",
+    "tax_label": "GST",
+    "tax_registered": true,
+    "tax_rate_bp": 1500
+   },
+   "registered for GST at 15%"
+  ],
+  [
+   "create_customer",
+   {
+    "name": "Harbour Client",
+    "address": "2 Quay St, Auckland",
+    "terms": "net30"
+   },
+   "a client"
+  ],
+  [
+   "draft_invoice",
+   {
+    "customer": "C-0001",
+    "lines": [
+     {
+      "description": "Consulting",
+      "qty": 1,
+      "rate": 100000
+     }
+    ]
+   },
+   "a month of consulting"
+  ],
+  [
+   "issue_invoice",
+   {
+    "invoice": "INV-0001"
+   },
+   "issued, GST at 15%"
+  ],
+  [
+   "import_statement",
+   {
+    "name": "kauri-aug.csv",
+    "hash": "sha256:t05kauriaug",
+    "kind": "bank",
+    "account": "Kauri Cheque",
+    "currency": "NZD",
+    "period_start": "2099-08-01",
+    "period_end": "2099-08-19",
+    "opening_balance": 100000,
+    "closing_balance": 86200,
+    "rows": [
+     {
+      "row_index": 1,
+      "date": "2099-08-04",
+      "amount": -11500,
+      "description": "OFFICEMAX"
+     },
+     {
+      "row_index": 2,
+      "date": "2099-08-06",
+      "amount": -2300,
+      "description": "ACCOUNT FEE"
+     }
+    ]
+   },
+   "the statement so far"
+  ],
+  [
+   "review_transaction",
+   {
+    "transaction": "T-0001",
+    "status": "purchase",
+    "category": "office",
+    "tax": 1500,
+    "reason": "tax invoice"
+   },
+   "paper, $15.00 GST printed"
+  ],
+  [
+   "review_transaction",
+   {
+    "transaction": "T-0002",
+    "status": "fee",
+    "tax": 0,
+    "reason": "bank fee, no GST"
+   },
+   "a bank fee carries none"
+  ]
+ ],
+ "steps": [
+  {
+   "act": "return",
+   "args": {
+    "period": "2099-08"
+   },
+   "expect": {
+    "ok": true,
+    "include": {
+     "tax_collected": 15000,
+     "tax_on_purchases": 1500,
+     "tax_claimed": 1500,
+     "purchases_gross": 11500,
+     "due": 13500
+    }
+   },
+   "notes": "TAX-2, TAX-9"
+  },
+  {
+   "act": "liability",
+   "args": {},
+   "expect": {
+    "ok": true,
+    "include": {
+     "claimed": 1500,
+     "owed": 13500,
+     "books": 13500,
+     "ties": true
+    }
+   },
+   "notes": "TAX-7: Sales Tax Payable agrees"
+  }
+ ]
+}

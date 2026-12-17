@@ -1,6 +1,6 @@
 {
   "area": "purchases",
-  "spec": "1.0",
+  "spec": "1.1",
   "doc": "spec.md",
   "acts": {
     "import_statement": {
@@ -447,6 +447,10 @@
     {
       "id": "P-28",
       "title": "A tax tag is the person's word on a category; the year totals tagged spending net of refunds and paybacks, names rows without a receipt, and gives interest paid and earned from the record; never tax advice."
+    },
+    {
+      "id": "P-29",
+      "title": "Tax on a purchase is what the supplier's invoice or receipt printed, never worked out from a rate and never more than the company's rate leaves inside the amount; only a business registered for GST or VAT claims it (not a US sales tax), in its own currency, on money out reviewed as spending, dated on or after the day its registration began; it posts to Sales Tax Payable, a split row's tax is its parts', and a refund gives back the same share."
     }
   ]
 }

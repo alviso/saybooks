@@ -7,6 +7,7 @@ const LEG = {
   amount: { ...f.money('This leg, positive.'), required: true },
   category: { ...f.text("What this part was, in the person's word."), required: true },
   note: f.text('Anything they said about this part.'),
+  tax: f.money('For a business registered for GST or VAT: the tax inside this part, as the receipt prints it; 0 for none.'),
 };
 
 defineCommand({
@@ -23,7 +24,11 @@ The legs must add to the row's amount exactly. They are refused otherwise, with 
 for the same reason a statement is: a breakdown that does not add up is a transcription error.
 The row keeps its amount, its date and the line it came from; only the ledger sees the legs,
 each posting to its own category against the account the money moved on. Pass remove to drop a
-split and put the row back to its single category.`,
+split and put the row back to its single category.
+
+For a business registered for GST or VAT, give each part its tax as the receipt prints it (0 for a
+part with none): the row's tax becomes the parts' together. When the row already carries tax, the
+parts' tax must add up to it, the same way their amounts add up to the row.`,
   effects: ['split legs recorded, replacing any earlier split'],
   guards: [ (t) => ['purchase', 'recurring', 'income'].includes(t.status) || `${t.id} is ${t.status === 'unreviewed' ? 'not reviewed yet' : `a ${t.status}`}; only spending or income breaks down into categories.` ],
   args: {
@@ -52,9 +57,24 @@ split and put the row back to its single category.`,
     if (sum !== total) {
       throw new Rejected(`The parts add to ${H.money(sum, t.currency)}, but ${t.id} is ${H.money(total, t.currency)} — a gap of ${H.money(total - sum, t.currency)}. Check the breakdown; the row itself is what the statement said and does not move.`);
     }
+    // P-29: each part's tax as printed; together they are the row's.
+    const taxed = parts.some(p => p.tax != null);
+    let rowTax = t.tax;
+    const block = V.taxBlock(t);
+    if (taxed) {
+      if (parts.some(p => p.tax) && (t.status === 'income' || t.amount >= 0)) throw new Rejected(`${t.id} is income; tax is claimed only on money out.`);
+      if (parts.some(p => p.tax) && block) throw new Rejected(`${block} Leave tax out.`);
+      parts.forEach((p, i) => { if (p.tax != null) V.checkTax(p.tax, p.amount, t.currency, `Part ${i + 1}`); });
+      const sumTax = parts.reduce((n, p) => n + (p.tax || 0), 0);
+      if (t.tax && t.tax_from !== 'split' && sumTax !== t.tax) throw new Rejected(`The parts' tax adds to ${H.money(sumTax, t.currency)}, but ${t.id} carries ${H.money(t.tax, t.currency)} (from ${!t.tax_from || t.tax_from === 'review' ? 'its review' : t.tax_from}) — a gap of ${H.money(t.tax - sumTax, t.currency)}. Read the receipt's tax again.`);
+      rowTax = sumTax;
+    } else if (t.tax && V.carriesTax(t)) {
+      throw new Rejected(`${t.id} carries ${H.money(t.tax, t.currency)} of tax. Say each part's tax (tax on each part, 0 for a part with none), adding up to it.`);
+    }
     db.prepare('DELETE FROM purch_split WHERE transaction_id = ?').run(t.id);
-    parts.forEach((p, i) => db.prepare('INSERT INTO purch_split (transaction_id,pos,amount,category,note) VALUES (?,?,?,?,?)')
-      .run(t.id, i + 1, p.amount, p.category.trim(), p.note || null));
+    parts.forEach((p, i) => db.prepare('INSERT INTO purch_split (transaction_id,pos,amount,category,note,tax) VALUES (?,?,?,?,?,?)')
+      .run(t.id, i + 1, p.amount, p.category.trim(), p.note || null, p.tax == null ? null : p.tax));
+    if (taxed) db.prepare("UPDATE purch_transaction SET tax = ?, tax_from = CASE WHEN tax IS NULL OR tax = 0 OR tax_from = 'split' THEN 'split' ELSE tax_from END WHERE id = ?").run(rowTax, t.id);
     return V.transactionView(t.id);
   },
 });

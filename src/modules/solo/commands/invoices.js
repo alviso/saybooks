@@ -163,7 +163,7 @@ send it themselves (S-7). Do not relay the bytes.`,
     if (!db.prepare('SELECT COUNT(*) n FROM solo_invoice_line WHERE invoice_id = ?').get(inv.id).n) {
       throw new Rejected('An invoice needs at least one line.');
     }
-    const issued = at.slice(0, 10);
+    const issued = H.dayOf(at);
     const due = H.addDays(issued, inv.due_in_days ?? 30);
     const token = inv.doc_token || crypto.randomBytes(12).toString('hex');   // drafts from before previews existed
     db.prepare(`UPDATE solo_invoice SET status = 'issued', issued_at = ?, due_at = ?, seller_json = ?, customer_json = ?, doc_token = ?, updated_at = ? WHERE id = ?`)
@@ -227,7 +227,7 @@ defineCommand({
     const currency = pickCurrency(a.currency, H.locale());
     const id = H.nextId('P', 'solo_payment');
     db.prepare('INSERT INTO solo_payment (id,customer_id,amount,method,reference,received_at,currency,created_at) VALUES (?,?,?,?,?,?,?,?)')
-      .run(id, a.customer_id, a.amount, a.method || null, a.reference || null, a.received_at || at.slice(0, 10), currency, at);
+      .run(id, a.customer_id, a.amount, a.method || null, a.reference || null, a.received_at || H.dayOf(at), currency, at);
     return { ...H.get('solo_payment', id), amount_display: H.money(a.amount, currency) };
   },
 });
