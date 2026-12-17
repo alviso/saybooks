@@ -18,6 +18,7 @@
     { "id": "TAX-6", "title": "Payments and refunds are recorded, never made, never exceed what the filing says, and wait in the bank reconciliation." },
     { "id": "TAX-7", "title": "Sales Tax Payable equals tax charged less tax given back less tax paid on purchases less payments; a difference is named." },
     { "id": "TAX-8", "title": "Every write is a logged command with an actor; refusals are logged too." },
-    { "id": "TAX-9", "title": "Tax paid on purchases is what the purchases area posts: as the supplier printed it, counted the day the money left, a refund giving its share back; more paid than charged makes the return a refund." }
+    { "id": "TAX-9", "title": "Tax paid on purchases is what the purchases area posts: as the supplier printed it, counted the day the money left, a refund giving its share back; more paid than charged makes the return a refund." },
+    { "id": "TAX-10", "title": "When the company profile says the registration began part-way through a period, that period's return starts that day; a period that ended before it has no return and cannot be filed." }
   ]
 }

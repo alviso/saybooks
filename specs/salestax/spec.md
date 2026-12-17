@@ -4,7 +4,8 @@
 non-taxable sales, the tax charged at each rate, the tax given back on credits, and what is due. Then
 the filing a person records, the payment that follows, and the liability in the books beside it.
 Invoices already carry their tax; this closes the loop. 0.2 takes off the tax paid on purchases (the
-purchases area, 1.1) for a business registered for GST or VAT, so a return can come out as a refund.
+purchases area, 1.1) for a business registered for GST or VAT, so a return can come out as a refund,
+and starts a return on the day the registration began when the company profile names it.
 
 ## 1. Calibration: who this is for
 
@@ -16,7 +17,8 @@ changed it afterwards to be named.
 ## 2. Scope
 
 In: the return for a month, a quarter or a year; credit notes giving back the tax inside them; the
-tax paid on purchases taken off what is due (0.2); recording a filing (a person's act) and its
+tax paid on purchases taken off what is due (0.2); a return cut at the day the registration began
+(0.2); recording a filing (a person's act) and its
 payment, or the refund the agency pays when the return comes out below zero; the liability against
 Sales Tax Payable in the books; changes to filed periods carried to the next return.
 
@@ -72,10 +74,14 @@ the books, and each month's standing), filings.
 - **TAX-9** Tax paid on purchases is what the purchases area posts: as the supplier printed it,
   never recomputed here, counted the day the money left, a refund giving back its share. More paid
   than charged makes the return a refund.
+- **TAX-10** When the company profile says the registration began part-way through a period
+  (tax_registered_from), that period's return starts that day and says so; a period that ended
+  before it has no return, cannot be filed, and is not listed among the months owed. Without a
+  date, the business was registered throughout.
 
 ## 6. Required read models
 
-return (gross, non-taxable, taxable, by rate, credits, purchases and the tax paid on them, refunds'
+return (where it starts when the registration began part-way, gross, non-taxable, taxable, by rate, credits, purchases and the tax paid on them, refunds'
 share back, due or to come back, payments out not reviewed, purchases without their tax, changes to
 filed periods, whether filed), liability (owed, the books, ties, months with their state), filings
 (filed, paid or refunded, balance, changed since).
@@ -91,7 +97,8 @@ recorded not made, a liability that ties. Freedom: how often to file, the agency
 filing · 03 the liability ties to the books · 04 a payment needs a filing · 05 tax on purchases
 taken off what is due, the liability tying to the books. The person's filing, the payment, the
 credit giving tax back and the changed-since check are contract gate 21, because scenarios run as an
-agent; a refund return, filed below zero and its refund received, is contract gate 29.
+agent; a refund return, filed below zero and its refund received, is contract gate 29, and so is a
+registration that began part-way through a month (TAX-10).
 
 ## 9. Out of scope, on purpose
 

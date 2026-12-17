@@ -243,7 +243,10 @@ due, set against the cash on the latest bank statements).
   spending carries none. A bill's or a receipt's tax goes to the row it paid for only when it is the
   whole of that row and the row says nothing else; a receipt unmatched takes its tax back (and a
   split made from it), so one receipt is claimed once. A row that paid a bill on a purchase order
-  carries none of its own: the order's bill was booked at approval.
+  carries none of its own: the order's bill was booked at approval. When the company profile says the
+  registration began part-way (tax_registered_from), nothing dated before that day carries tax: not a
+  row, a bill or a receipt, each refused with the day named, and such a row is not listed as lacking
+  its tax. Tax already on one is not claimed, and its row says why.
 
 ## 6. Required read models
 
@@ -310,7 +313,8 @@ their rows, a refund's share, the return and the books are contract gate 29.
 
 *Change log: 1.1 (2026-12-17) — tax on purchases: the GST or VAT a supplier printed, stated in review
 or carried from a bill or a receipt, split with the row, posted to Sales Tax Payable apart from the
-expense, given back in share by a refund, and handed to the sales tax return (salestax 0.2). 1.0 (2026-10-25) — receipts and the year: return and warranty dates, work expenses paid
+expense, given back in share by a refund, not claimed before the day the registration began, and
+handed to the sales tax return (salestax 0.2). 1.0 (2026-10-25) — receipts and the year: return and warranty dates, work expenses paid
 back, tax tags on categories, and the year as the record has it; the last part of the personal finances
 plan, which makes the area feature complete for a household. 0.9 (2026-10-25) — household bills: expected bills with missing and unusual ones named,
 autopay as a person's standing approval, bill payments suggested, and what is due beside the cash;
