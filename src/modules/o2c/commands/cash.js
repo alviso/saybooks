@@ -30,7 +30,7 @@ make the aging look tidy.`,
     if (a.amount <= 0) throw new Rejected('A payment must be positive. A refund is its own act.');
     const id = H.nextId('P', 'payment');
     db.prepare('INSERT INTO payment (id,customer_id,amount,method,reference,received_at) VALUES (?,?,?,?,?,?)')
-      .run(id, a.customer_id, a.amount, a.method || null, a.reference || null, a.received_at || at.slice(0, 10));
+      .run(id, a.customer_id, a.amount, a.method || null, a.reference || null, a.received_at || H.dayOf(at));
     return { ...H.get('payment', id), amount_display: H.money(a.amount), unapplied_display: H.money(a.amount) };
   },
 });

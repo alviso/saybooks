@@ -10,7 +10,27 @@ const db = wsp.db;
 // A scenario can say what day it is (conformance only): "overdue" needs an invoice whose due
 // date has passed, and every invoice is issued today. Synchronous runs set it and reset it.
 let CLOCK = process.env.SAYBOOKS_TODAY || null;   // local runs may also start the clock elsewhere
-const today = () => CLOCK || new Date().toISOString().slice(0, 10);
+// The business's calendar day. Timestamps stay UTC instants; a DATE (issued, received, "today")
+// is the day on the business's own calendar. SAYBOOKS_TZ=Pacific/Auckland makes a New Zealand
+// morning that day there, not yesterday in UTC. Unset, dates are UTC days, as before.
+const TZ = process.env.SAYBOOKS_TZ || null;
+let DAY_FMT = null;
+if (TZ) {
+  try { DAY_FMT = new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }); }
+  catch { throw new Error(`SAYBOOKS_TZ="${TZ}" is not a time zone this runtime knows; use an IANA name such as Pacific/Auckland.`); }
+}
+const fmtDay = (d) => { const p = Object.fromEntries(DAY_FMT.formatToParts(d).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; };
+/** The calendar day (YYYY-MM-DD) of an instant: an ISO timestamp, or now when omitted. In
+ *  SAYBOOKS_TZ when set, else the UTC day exactly as before. A scenario's clock is already a
+ *  day, so it wins unchanged; so does anything that is not a timestamp with a zone on it. */
+const dayOf = (instant) => {
+  if (instant === undefined) return CLOCK || (DAY_FMT ? fmtDay(new Date()) : new Date().toISOString().slice(0, 10));
+  const s = String(instant);
+  if (!DAY_FMT || CLOCK || !/T.*(Z|[+-]\d\d:?\d\d)$/.test(s)) return s.slice(0, 10);
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? s.slice(0, 10) : fmtDay(d);
+};
+const today = () => CLOCK || dayOf();
 const clockStamp = () => CLOCK ? `${CLOCK}T${new Date().toISOString().slice(11)}` : null;
 const withClock = (day, fn) => { if (!day) return fn(); const prev = CLOCK; CLOCK = day; try { return fn(); } finally { CLOCK = prev; } };
 const addDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
@@ -76,4 +96,4 @@ const auditTrail = (limit = 50, subjectId = null) => db().prepare(`
   SELECT * FROM command_log ${subjectId ? 'WHERE subject_id = ?' : ''} ORDER BY id DESC LIMIT ?`)
   .all(...(subjectId ? [subjectId, limit] : [limit]));
 
-module.exports = { db, today, withClock, clockStamp, addDays, TERMS, TERMS_RE, termsDays, normTerms, money, fmtDate, locale, CUR_RE, nextId, get, need, auditTrail };
+module.exports = { db, today, dayOf, withClock, clockStamp, addDays, TERMS, TERMS_RE, termsDays, normTerms, money, fmtDate, locale, CUR_RE, nextId, get, need, auditTrail };

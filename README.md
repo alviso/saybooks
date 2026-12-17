@@ -120,6 +120,9 @@ npm run mcp       # stdio MCP server (OTC_WORKSPACE=you)
 
 Register for a Claude Code session: `claude mcp add saybooks-local -e SAYBOOKS_WORKSPACE=$USER -- node <path>/mcp-server.js`
 
+Dates (an invoice's issue and due date, a payment's received date, "today") are UTC days unless
+`SAYBOOKS_TZ` names the business's time zone, e.g. `SAYBOOKS_TZ=Pacific/Auckland npm start`.
+
 ## Local models
 
 Saybooks is a plain MCP server, so a model on your own machine can keep the books with nothing

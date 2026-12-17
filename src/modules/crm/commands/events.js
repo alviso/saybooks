@@ -60,7 +60,7 @@ opens, who will be there, what to do about it beforehand.`,
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,'planned',?,?,?)`)
       .run(id, acc.id, a.contact_id || null, String(a.title).trim(), a.kind || 'other', a.date, a.time || null,
            a.location || null, a.url || null, source, a.note || null, actor || 'unknown', at, at);
-    const past = a.date < at.slice(0, 10);
+    const past = a.date < H.dayOf(at);
     return { event: id, account: acc.name, title: a.title, date: a.date, time: a.time || null, status: 'planned',
       note: `${id} on ${a.date}${a.time ? ` at ${a.time}` : ''} for ${acc.name}.${past ? ' That date has already passed; record what came of it with crm_update_event.' : ''}` };
   },
@@ -146,7 +146,7 @@ calendar asks about afterwards: what came of it goes on the event with crm_updat
     const e = H.need('crm_event', a.event_id, 'event');
     if (e.status === 'cancelled') throw new Rejected(`${e.id} was cancelled${e.status_reason ? ` (${e.status_reason})` : ''}; there is nothing to attend.`);
     if (!STANCES.includes(a.attendance)) throw new Rejected(`attendance must be one of ${STANCES.join(', ')}.`);
-    if (a.attendance === 'went' && e.date > at.slice(0, 10)) throw new Rejected(`${e.id} is on ${e.date}, which has not happened yet. "went" is for afterwards.`);
+    if (a.attendance === 'went' && e.date > H.dayOf(at)) throw new Rejected(`${e.id} is on ${e.date}, which has not happened yet. "went" is for afterwards.`);
     db.prepare('UPDATE crm_event SET attendance = ?, attendance_at = ?, updated_at = ? WHERE id = ?').run(a.attendance, at, at, e.id);
     const word = { skip: 'not attending', attending: 'attending', registered: 'registered', went: 'went' }[a.attendance];
     return { event: e.id, title: e.title, date: e.date, attendance: a.attendance,

@@ -30,7 +30,7 @@ defineCommand({
     const dup = db.prepare("SELECT id, amount FROM purch_subscription WHERE vendor_id = ? AND currency = ? AND cadence = ? AND status = 'active'").all(v.id, cur, a.cadence).find(s => Math.abs(s.amount - a.amount) <= tol);
     if (dup) throw new Rejected(`${v.name} already has an active ${a.cadence} subscription at about this amount (${dup.id}). Cancel it with a reason before declaring another; a different plan (other cadence or amount) is a separate subscription.`);
     const first = db.prepare("SELECT MIN(date) d FROM purch_transaction WHERE vendor_id = ? AND currency = ? AND amount < 0 AND ABS(-amount - ?) <= ?").get(v.id, cur, a.amount, tol).d;
-    const start = a.start || first || at.slice(0, 10);
+    const start = a.start || first || H.dayOf(at);
     const id = H.nextId('SUB', 'purch_subscription');
     db.prepare('INSERT INTO purch_subscription (id,vendor_id,cadence,amount,currency,tolerance_bp,start,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
       .run(id, v.id, a.cadence, a.amount, cur, a.tolerance_bp ?? 1000, start, 'active', at, at);

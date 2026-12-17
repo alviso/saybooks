@@ -66,7 +66,7 @@ function sources(source_id) {
     pulls: list.map(s => {
       const c = per.get(s.id);
       return { id: s.id, label: s.label, criteria: s.criteria, campaign_id: s.campaign_id,
-        imported: s.created_at.slice(0, 10), imported_by: s.imported_by,
+        imported: H.dayOf(s.created_at), imported_by: s.imported_by,
         rows: c.total, unjudged: c.unjudged, qualified: c.qualified, rejected: c.rejected,
         unclear: c.unclear, promoted: c.promoted,
         awaiting_promotion: c.qualified - c.promoted,

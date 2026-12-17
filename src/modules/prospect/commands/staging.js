@@ -52,7 +52,7 @@ of the row belongs in a verdict, where it is attributed to you and can be argued
     const hash = String(a.hash).trim().toLowerCase();
     if (!/^[a-z0-9][a-z0-9._:-]{7,79}$/.test(hash)) throw new Rejected('hash: 8–80 characters, letters, digits, . _ : - (a content hash, or the vendor list id plus date).');
     const dup = db.prepare('SELECT id, label, created_at FROM pros_source WHERE hash = ?').get(hash);
-    if (dup) throw new Rejected(`This pull is already staged as ${dup.id} (${dup.label}, ${dup.created_at.slice(0, 10)}). The same list never lands twice (PRO-1).`);
+    if (dup) throw new Rejected(`This pull is already staged as ${dup.id} (${dup.label}, ${H.dayOf(dup.created_at)}). The same list never lands twice (PRO-1).`);
     const rows = a.rows || [];
     if (!rows.length) throw new Rejected('A pull with no rows is not a pull.');
     if (rows.length !== a.row_count) throw new Rejected(`The file says ${a.row_count} rows; you handed over ${rows.length}. Re-read it and pass every row.`);

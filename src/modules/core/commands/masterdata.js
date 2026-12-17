@@ -78,7 +78,7 @@ defineCommand({
     db.prepare('INSERT INTO item (id,name,unit_price,on_hand,stocked,tax_rate_bp,created_at) VALUES (?,?,?,?,?,?,?)')
       .run(a.sku, a.name, a.unit_price, a.on_hand || 0, a.stocked === false ? 0 : 1, a.tax_rate_bp || 0, at);
     // Opening stock is a move like any other, so the moves always add up to what is on hand.
-    if (a.stocked !== false && a.on_hand > 0) db.prepare("INSERT INTO stock_move (item_id,date,qty,kind,note,created_at) VALUES (?,?,?,'opening',?,?)").run(a.sku, at.slice(0, 10), a.on_hand, 'opening quantity', at);
+    if (a.stocked !== false && a.on_hand > 0) db.prepare("INSERT INTO stock_move (item_id,date,qty,kind,note,created_at) VALUES (?,?,?,'opening',?,?)").run(a.sku, H.dayOf(at), a.on_hand, 'opening quantity', at);
     return H.get('item', a.sku);
   },
 });

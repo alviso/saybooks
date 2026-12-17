@@ -25,7 +25,7 @@ fix the terms.`,
     if (!billable.length) throw new Rejected('Nothing has shipped yet that is not already invoiced.');
 
     const c = H.need('customer', o.customer_id, 'customer');
-    const issued = at.slice(0, 10);
+    const issued = H.dayOf(at);
     const id = H.nextId('INV', 'invoice');
     // INV-14: the rate is snapshotted per line at issuance. Determination is freedom — here,
     // the item's default rate at the moment of billing.

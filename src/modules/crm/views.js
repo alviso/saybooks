@@ -43,7 +43,7 @@ function derivedState(id) {
     JOIN contact c ON c.id = d.contact_id
     WHERE d.account_id = ? AND d.status = 'sent' GROUP BY c.id ORDER BY last_sent DESC`).all(id);
   const waiting = db().prepare("SELECT COUNT(*) c FROM crm_draft WHERE account_id = ? AND status = 'draft'").get(id).c;
-  const days = (d) => d ? Math.floor((Date.now() - Date.parse(`${d}T00:00:00Z`)) / 86400000) : null;
+  const days = (d) => d ? Math.floor((Date.parse(`${H.today()}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`)) / 86400000) : null;
   const a = H.get('account', id) || {};
   return {
     parked: !!a.parked_at, parked_reason: a.parked_reason || null,
@@ -168,11 +168,11 @@ function drafts({ status = 'draft', account_id, contact_id, limit = 50 } = {}) {
  * by is either done, cancelled, or forgotten, and only the third is a problem.
  */
 function calendar({ from, to, account_id, status } = {}) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = H.today();
   const start = from || today;
   // A year, not sixty days: a research-driven calendar is small, and a December session that
   // the default window hid was the first thing the person asked about.
-  const end = to || new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
+  const end = to || H.addDays(H.today(), 365);
   const where = ['e.date >= ?', 'e.date <= ?']; const args = [start, end];
   if (account_id) { where.push('e.account_id = ?'); args.push(account_id); }
   if (status) { where.push('e.status = ?'); args.push(status); }

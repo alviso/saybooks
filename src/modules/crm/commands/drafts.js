@@ -171,7 +171,7 @@ front of a stranger.`,
     }
     if (!a.sent_at) throw new Rejected('sent_at is required: when it actually went, not when this was typed (CRM-5).');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(a.sent_at)) throw new Rejected('sent_at must be an ISO date, YYYY-MM-DD.');
-    if (a.sent_at > at.slice(0, 10)) throw new Rejected(`sent_at is ${a.sent_at}, which is in the future. Record it when it has happened.`);
+    if (a.sent_at > H.dayOf(at)) throw new Rejected(`sent_at is ${a.sent_at}, which is in the future. Record it when it has happened.`);
     const summary = `${d.channel} sent${d.subject ? `: ${d.subject}` : ''}\n\n${d.body}`;
     const act = db.prepare(`INSERT INTO activity (account_id,contact_id,direction,medium,summary,occurred_at,recorded_at)
                             VALUES (?,?,'outbound',?,?,?,?)`)
