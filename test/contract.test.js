@@ -604,6 +604,22 @@ for (const tag of R.PERMISSIONS) {
     assert.ok(execute('rec_signoffs', {}, p20).items[0].changed_since, 'a later change shows as changed since (REC-6)');
     assert.strictEqual(execute('purch_get_transaction', { transaction_id: 'T-0001' }, p20).status, 'unreviewed', 'unmatched, the row is back to how it was reviewed');
   });
+  // P-4: the same charge twice on one statement is two rows; only an earlier statement's rows are skipped.
+  {
+    const G2 = 'gate20-twice'; wsp.wipe(G2);
+    const p = { workspace: G2, actor: 'test', actor_kind: 'human', role: 'owner' };
+    const fee = (i) => ({ date: '2026-05-04', amount: -2816, description: 'CLOUDFLARE', row_index: i });
+    H.withClock('2026-06-10', () => {
+      const first = execute('purch_import_statement', { name: 'may-a.csv', hash: 'sha256:g20twice-a', kind: 'bank', account: 'G20T Checking', currency: 'USD',
+        period_start: '2026-05-01', period_end: '2026-05-04', opening_balance: 100000, closing_balance: 94368, row_count: 2, rows: [fee(1), fee(2)] }, p);
+      assert.ok(first.rows_in === 2 && first.rows_skipped === 0, 'two identical charges on one statement are both rows');
+      const overlap = execute('purch_import_statement', { name: 'may-b.csv', hash: 'sha256:g20twice-b', kind: 'bank', account: 'G20T Checking', currency: 'USD',
+        period_start: '2026-05-04', period_end: '2026-05-31', opening_balance: 100000, closing_balance: 91552, row_count: 3, rows: [fee(1), fee(2), fee(3)] }, p);
+      assert.ok(overlap.rows_skipped === 2 && overlap.rows_in === 1, 'an overlapping statement skips the two on record and takes the third');
+      const r = execute('rec_reconciliation', { account: 'G20T Checking' }, p);
+      assert.strictEqual(r.not_in_books.count, 3, 'every charge is on record once, none merged and none duplicated');
+    });
+  }
   ok('bank reconciliation: a deposit is matched to its payment once, a check in transit is named, the account ties, a person signs off, a later change shows');
 }
 

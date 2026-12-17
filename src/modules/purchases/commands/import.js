@@ -221,12 +221,18 @@ Nothing is categorised here; review follows.`,
     if (acc.closed_on && a.period_start > acc.closed_on) throw new Rejected(`${acc.id} (${acc.name}) closed on ${acc.closed_on}; this statement starts after that.`);
     const id = H.nextId('SRC', 'purch_source');
     const skipped = []; let n = 0;
-    const seen = db.prepare('SELECT id, source_id FROM purch_transaction WHERE currency = ? AND date = ? AND amount = ? AND lower(description) = lower(?) LIMIT 1');
+    // P-4: a row is already present when an earlier source holds it. Two identical rows on one
+    // statement (the same charge twice in a day) are both rows: the k-th is skipped only when
+    // other sources already hold k of them, so an overlap is skipped and a repeat is not.
+    const seen = db.prepare('SELECT id, source_id FROM purch_transaction WHERE currency = ? AND date = ? AND amount = ? AND lower(description) = lower(?) AND source_id <> ? ORDER BY id');
+    const nth = new Map();
     db.prepare(`INSERT INTO purch_source (id,name,hash,kind,account,currency,period_start,period_end,opening_balance,closing_balance,row_count,rows_in,rows_skipped,imported_by,created_at)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,0,0,?,?)`).run(id, a.name, hash, a.kind, acc.name, cur, a.period_start, a.period_end, a.opening_balance, a.closing_balance, a.row_count ?? rows.length, actor || 'unknown', at);
     const alias = db.prepare('SELECT vendor_id FROM purch_vendor_alias WHERE alias = ?');
     rows.forEach((r, i) => {
-      const have = seen.get(cur, r.date, r.amount, r.description);
+      const k = `${r.date}|${r.amount}|${String(r.description).toLowerCase()}`;
+      const occurrence = nth.get(k) || 0; nth.set(k, occurrence + 1);
+      const have = seen.all(cur, r.date, r.amount, r.description, id)[occurrence];
       if (have) { skipped.push({ row_index: r.row_index || i + 1, date: r.date, amount: r.amount, description: r.description, already: have.id, in_source: have.source_id }); return; }
       const tid = H.nextId('T', 'purch_transaction');
       const v = alias.get(r.description);   // a shop named once is named for every later row
