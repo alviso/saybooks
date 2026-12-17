@@ -1,9 +1,11 @@
 # purchases — What You Buy · Area Specification
 
-**Status: 0.5.** A spec on the record before a line of module code, so the shape can be
+**Status: 1.1.** A spec on the record before a line of module code, so the shape can be
 argued with. 0.3 makes the statement's own lines the normal path of import_statement. 0.4 adds
 standing rules: what the person says ahead of time, kept as suggestions, never as bookings. 0.5
 adds bills: what vendors say is owed, prepared here, approved by a person, paid in their bank.
+1.1 adds tax on purchases: the GST or VAT a supplier printed, which a registered business claims
+back on its return.
 
 ## 1. Calibration: who this is for
 
@@ -20,8 +22,11 @@ In: statements as sources with control totals, transactions traced to their sour
 review and classification, purchases, subscriptions declared and then confirmed by what
 actually charges, receipts matched to transactions, spend by category and month, per currency.
 
+In (1.1): the tax inside a purchase as the supplier printed it, for a business registered for GST or
+VAT, posted apart from the expense and handed to the sales tax return.
+
 Out (§9): bank connections and feeds (files only, by design), currency conversion, budgets,
-forecasts, advice, tax treatment of purchases, paying anything.
+forecasts, advice, deductibility of purchases, paying anything.
 
 ## 3. Entities and lifecycles
 
@@ -104,6 +109,12 @@ forecasts, advice, tax treatment of purchases, paying anything.
 - **receipt** — an attachment the person gave the agent: file name, hash, vendor, date, total,
   currency. Matched to at most one transaction, by an act with a reason; unmatched is a
   visible state, not an error.
+- **tax on a purchase** (1.1) — for a business registered for GST or VAT, the tax inside a spending
+  row, as the supplier's tax invoice or receipt printed it: stated in review, or carried over from
+  the bill the row paid or the receipt matched to it, with where it came from. Not stated is a
+  visible state (the return names it); 0 says the supplier printed none. A split row's tax is its
+  parts'. The books post the tax to Sales Tax Payable and the rest to the category; a refund gives
+  back the same share of its purchase's tax. Counted on the row's date, the day the money left.
 
 ## 4. The acts
 
@@ -118,6 +129,8 @@ act, rows the person rejects left out), add_bill, approve_bill (a person only),
 record_bill_payment, reject_bill, add_account, update_account, close_account, record_value (0.6), pair_transfer, unpair_transfer (0.7), set_card_facts, link_refund, unlink_refund (0.8), declare_bill_series, end_bill_series, set_autopay
 (a person only) (0.9), record_reimbursement, unlink_reimbursement, tag_category (1.0); review_transaction
 marks a work expense (reimbursable_by, claim_ref); add_receipt takes return_by and warranty_until.
+1.1: review_transaction, review_batch, split_transaction (per part), add_bill and add_receipt take
+tax, as printed; vocabulary says whether the business claims it.
 Reads (14): accounts (each with its balance, as of when, and where its statements do not chain),
 account, net_worth (held less owed, per currency, each figure dated), transfers (pairs and
 one-sided transfers and the suggested pairs, with why), card_dues (each card's balance, minimum, due date,
@@ -218,6 +231,20 @@ due, set against the cash on the latest bank statements).
   and paybacks, names rows without a receipt, and gives interest paid and earned from the record; it is
   never tax advice.
 
+- **P-29** Tax on a purchase is what the supplier's invoice or receipt printed: never worked out from
+  a rate, and refused when it is more than the company's rate leaves inside the amount, with the
+  numbers named. Only a business registered for GST or VAT claims it (a US sales tax gives nothing
+  back on purchases, so a business in the US is refused as an unregistered one is), in its own
+  currency, on money out reviewed as a purchase, recurring charge or fee; not on a work expense
+  someone else pays back. It posts to
+  Sales Tax Payable and the category takes the rest; a split row's tax is its parts' (and when the
+  row already carries tax, the parts' must add up to it); a refund gives back the same share of its
+  purchase's tax, and all of a purchase's refunds give back exactly its tax. A row that stops being
+  spending carries none. A bill's or a receipt's tax goes to the row it paid for only when it is the
+  whole of that row and the row says nothing else; a receipt unmatched takes its tax back (and a
+  split made from it), so one receipt is claimed once. A row that paid a bill on a purchase order
+  carries none of its own: the order's bill was booked at approval.
+
 ## 6. Required read models
 
 sources (what was imported, when, by whom, reconciled), transactions (by period, status,
@@ -263,7 +290,11 @@ refused to the agent · 21 what is due: a bill and a subscription's next charge 
 statement row that paid a bill suggested · 22 a receipt's return and warranty dates kept and listed, a
 return date before the receipt refused · 23 two work expenses marked, a payback that does not add up
 refused, the right one tied, the expenses closed to review · 24 a medical category tagged, the year's
-medical spending with the row that has no receipt named, a tag on an unused category refused.
+medical spending with the row that has no receipt named, a tag on an unused category refused · 25 tax
+on purchases for a business registered for GST: more than the rate leaves refused, the printed tax
+kept with the rest as the expense, tax on a transfer refused, a split's parts each held to the check
+and adding up to the row's tax, a bill's tax held to it too. The bill's and the receipt's tax reaching
+their rows, a refund's share, the return and the books are contract gate 29.
 
 ## 9. Deferred — with reasons
 
@@ -272,12 +303,14 @@ medical spending with the row that has no receipt named, a tag on an unused cate
 | **Bank connections / feeds** | Files are the honest boundary: the person chooses what the agent sees, and every import is a deliberate act. A feed is a standing permission, which is a different product. |
 | **Currency conversion** | Same whole-area concern as everywhere; sums stay per currency. |
 | **Budgets, forecasts, advice** | Saybooks records; it does not counsel. A budget is policy the person owns. |
-| **Business expense treatment** | Tax deductibility varies by country and status; recording what was bought is our part. The postings themselves reach the accountant's ledger through the bridge area (0.2): a reviewed purchase debits its category and credits the account it was paid from. |
+| **Business expense treatment** | Tax deductibility varies by country and status; recording what was bought is our part. The postings themselves reach the accountant's ledger through the bridge area (0.2): a reviewed purchase debits its category and credits the account it was paid from. The GST or VAT a registered business claims back is the one part taken in (1.1), because it is printed on the invoice and needs no judgment. |
 | **Reading receipts (OCR)** | The agent reads; the module records what it says. No image pipeline here. |
 
 ---
 
-*Change log: 1.0 (2026-10-25) — receipts and the year: return and warranty dates, work expenses paid
+*Change log: 1.1 (2026-12-17) — tax on purchases: the GST or VAT a supplier printed, stated in review
+or carried from a bill or a receipt, split with the row, posted to Sales Tax Payable apart from the
+expense, given back in share by a refund, and handed to the sales tax return (salestax 0.2). 1.0 (2026-10-25) — receipts and the year: return and warranty dates, work expenses paid
 back, tax tags on categories, and the year as the record has it; the last part of the personal finances
 plan, which makes the area feature complete for a household. 0.9 (2026-10-25) — household bills: expected bills with missing and unusual ones named,
 autopay as a person's standing approval, bill payments suggested, and what is due beside the cash;
