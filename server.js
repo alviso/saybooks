@@ -185,6 +185,12 @@ const discoveryDoc = (p) => {
   return discovery[p];
 };
 
+// Crawlers that say who they are. Some run the page like a browser does, so opening a demo link
+// would build each of them a database (Meta's indexer made four a day, found 2026-12-17). The
+// fetchers a person sends (Claude-User, ChatGPT-User) are not crawlers. CUBOT is a phone.
+const CRAWLER = /(?<!cu)bot\b|crawler|spider|slurp|webindexer|externalhit|externalagent|google-inspectiontool/i;
+const isCrawler = (req) => CRAWLER.test(req.headers['user-agent'] || '');
+
 /**
  * Who is here, and where: resolves the request to { ws, member: {name, role} }.
  * Three demo entries, in priority order:
@@ -230,6 +236,7 @@ const entryOf = (req, url, allowMint = false) => {
   }
   const q = url.searchParams.get('ws');
   if (q && /^try-[a-z0-9]{6,24}$/.test(q)) {
+    if (!sandboxExists(q) && isCrawler(req)) return { ws: null, member: { name: 'visitor', role: 'viewer' } };
     if (!sandboxExists(q)) { if (!birthAllowed(ipOf(req))) throw Object.assign(new Error('sandbox limit reached for now — try again in an hour'), { status: 429 }); seedSandbox(q); }
     return { ws: q, member: { name: 'owner', role: 'owner' }, cookie: q };
   }
@@ -245,7 +252,7 @@ const entryOf = (req, url, allowMint = false) => {
   // Minting is DELIBERATE: only the SPA's own bootstrap call births a sandbox. A cookie-less
   // request to any other path gets a wsless entry — scanners were minting hundreds of
   // databases a day and drowning the birth metric in noise (found 2026-08-26).
-  if (!allowMint) return { ws: null, member: { name: 'visitor', role: 'viewer' } };
+  if (!allowMint || isCrawler(req)) return { ws: null, member: { name: 'visitor', role: 'viewer' } };
   if (!birthAllowed(ipOf(req))) throw Object.assign(new Error('sandbox limit reached for now — try again in an hour'), { status: 429 });
   const fresh = newVisitorWs(url.searchParams.get('demo'));
   users.recordAcquisition(fresh, 'sandbox', users.parseSrcCookie(req.headers.cookie));
@@ -614,7 +621,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/admin/stats') {
       if (!isAdmin(req)) return send(res, 403, { error: 'admin only' });
       try {
-        const born = fs.readdirSync(wsp.DATA_DIR).filter(f => /^ws_try-.*\.db$/.test(f)).length;
+        // A sandbox somebody claimed by signing in keeps its try- name but is their space now.
+        const born = fs.readdirSync(wsp.DATA_DIR).filter(f => /^ws_try-.*\.db$/.test(f) && !users.isOwnedSpace(f.slice(3, -3))).length;
         let funnel = { touched: 0, engaged: 0, wrote: 0, agent: 0 };
         let top = [];
         try {
