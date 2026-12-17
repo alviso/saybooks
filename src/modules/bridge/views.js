@@ -17,7 +17,7 @@ const ACCOUNTS = [
   { account: 'Accounts Receivable', kind: 'asset', when: 'an invoice is issued; cleared when a payment is applied' },
   { account: 'Sales Revenue', kind: 'income', when: 'goods invoiced (items marked stocked)' },
   { account: 'Service Revenue', kind: 'income', when: 'services invoiced (items not stocked)' },
-  { account: 'Sales Tax Payable', kind: 'liability', when: 'tax charged on an invoice' },
+  { account: 'Sales Tax Payable', kind: 'liability', when: 'tax charged on an invoice; less tax paid on a purchase, for a business registered for GST or VAT' },
   { account: 'Cash', kind: 'asset', when: 'a payment is received' },
   { account: 'Customer Deposits', kind: 'liability', when: 'cash received before it is applied to an invoice' },
   { account: 'Customer Credits', kind: 'liability', when: 'a credit note is raised' },

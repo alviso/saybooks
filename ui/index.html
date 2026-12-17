@@ -2124,8 +2124,9 @@ async function renderPage() {
     const tx = await api('purch_transactions', { limit: 500 });
     if (!tx.count) { main.append($('<div class="card doc" style="max-width:560px">No rows yet — import a statement.</div>')); return; }
     main.append($(`<div class="sub" style="margin:0 0 10px">${tx.count} rows · ${tx.unreviewed} unreviewed${tx.suggested ? ` · ${tx.suggested} suggested by a rule` : ''} · spending ${Object.values(tx.spend_by_currency).map(x => x.amount_display).join(' · ') || '—'}</div>`));
-    const t = $('<table class="tx"><thead><tr><th>Row</th><th>Date</th><th>Description</th><th>Vendor</th><th>Category</th><th>Status</th><th class="num">Amount</th><th>Receipt</th></tr></thead><tbody></tbody></table>');
-    rowsInto(t, tx.items, r => `<td>${r.id}</td><td style="font-size:12px">${r.date}</td><td>${r.description}</td><td>${r.vendor || ''}</td><td>${r.category || (r.suggested ? `<span class="pill sugg" title="Suggested by ${esc(r.suggested.rule_label)} (${r.suggested.rule_id}); confirm in review">${esc(r.suggested.category)}?</span>` : '')}</td><td><span class="pill ${r.status}">${r.status}</span></td><td class="num" style="${r.amount > 0 ? 'color:var(--ok, #3E6B2B)' : ''}">${r.amount_display}</td><td>${r.has_receipt ? '✓' : ''}</td>`, 'purch_transaction');
+    const txTax = tx.items.some(r => r.tax != null);   // tax on purchases, for a business registered for GST or VAT
+    const t = $(`<table class="tx"><thead><tr><th>Row</th><th>Date</th><th>Description</th><th>Vendor</th><th>Category</th><th>Status</th><th class="num">Amount</th>${txTax ? '<th class="num">Tax</th>' : ''}<th>Receipt</th></tr></thead><tbody></tbody></table>`);
+    rowsInto(t, tx.items, r => `<td>${r.id}</td><td style="font-size:12px">${r.date}</td><td>${r.description}</td><td>${r.vendor || ''}</td><td>${r.category || (r.suggested ? `<span class="pill sugg" title="Suggested by ${esc(r.suggested.rule_label)} (${r.suggested.rule_id}); confirm in review">${esc(r.suggested.category)}?</span>` : '')}</td><td><span class="pill ${r.status}">${r.status}</span></td><td class="num" style="${r.amount > 0 ? 'color:var(--ok, #3E6B2B)' : ''}">${r.amount_display}</td>${txTax ? `<td class="num" style="font-size:12.5px">${r.tax_display || ''}</td>` : ''}<td>${r.has_receipt ? '✓' : ''}</td>`, 'purch_transaction');
     main.append(t);
   }
   if (view === 'purchbills') {
@@ -2144,8 +2145,9 @@ async function renderPage() {
       main.append(tiles, $(`<div class="sub" style="margin:0 0 14px">${esc(pay.note)}</div>`));
     }
     if (!bl.count) { main.append($('<div class="card doc" style="max-width:640px">No bills yet. Hand your agent a vendor\'s invoice and say "add this bill", or press Add a bill.</div>')); return; }
-    const t = $('<table><thead><tr><th>Bill</th><th>Vendor</th><th>Their number</th><th>Due</th><th class="num">Amount</th><th>Category</th><th>Status</th></tr></thead><tbody></tbody></table>');
-    rowsInto(t, bl.items, r => `<td>${r.id}</td><td>${esc(r.vendor || '')}</td><td>${esc(r.number || '')}</td><td style="font-size:12.5px;${r.overdue ? 'color:var(--warn);font-weight:600' : ''}">${r.due_date}${r.overdue ? ' · overdue' : ''}</td><td class="num">${r.amount_display}</td><td>${esc(r.category || '')}</td><td><span class="pill ${r.status === 'open' ? 'unreviewed' : r.status === 'approved' ? 'issued' : r.status === 'paid' ? 'paid' : 'void'}">${r.status === 'open' ? 'waiting for approval' : r.status}</span></td>`, 'purch_bill');
+    const blTax = bl.items.some(r => r.tax != null);
+    const t = $(`<table><thead><tr><th>Bill</th><th>Vendor</th><th>Their number</th><th>Due</th><th class="num">Amount</th>${blTax ? '<th class="num">Tax</th>' : ''}<th>Category</th><th>Status</th></tr></thead><tbody></tbody></table>`);
+    rowsInto(t, bl.items, r => `<td>${r.id}</td><td>${esc(r.vendor || '')}</td><td>${esc(r.number || '')}</td><td style="font-size:12.5px;${r.overdue ? 'color:var(--warn);font-weight:600' : ''}">${r.due_date}${r.overdue ? ' · overdue' : ''}</td><td class="num">${r.amount_display}</td>${blTax ? `<td class="num">${r.tax_display || ''}</td>` : ''}<td>${esc(r.category || '')}</td><td><span class="pill ${r.status === 'open' ? 'unreviewed' : r.status === 'approved' ? 'issued' : r.status === 'paid' ? 'paid' : 'void'}">${r.status === 'open' ? 'waiting for approval' : r.status}</span></td>`, 'purch_bill');
     main.append(t);
   }
   if (view === 'p2ppos') {
@@ -2204,7 +2206,7 @@ async function renderPage() {
     }
   }
   if (view === 'taxreturn') {
-    head('Sales tax return', 'The return for a period, from the invoices issued and the credits raised in it: tax as charged, never recomputed. Filing it is yours, on the agency\'s site; record it here once filed.');
+    head('Sales tax return', 'The return for a period, from the invoices issued and the credits raised in it, less the tax paid on purchases: tax as charged and as printed, never recomputed. Filing it is yours, on the agency\'s site; record it here once filed.');
     const now = new Date(); const ym = (y, m) => `${y}-${String(m).padStart(2, '0')}`;
     const lastMonth = now.getUTCMonth() === 0 ? ym(now.getUTCFullYear() - 1, 12) : ym(now.getUTCFullYear(), now.getUTCMonth());
     window.taxPeriod = window.taxPeriod || lastMonth;
@@ -2216,16 +2218,18 @@ async function renderPage() {
     bar.querySelector('#taxPer').onchange = (e) => { window.taxPeriod = e.target.value; render(); };
     const fileCmd = REG.commands.find(c => c.name === 'tax_record_filing'), payCmd = REG.commands.find(c => c.name === 'tax_record_payment');
     if (fileCmd) { const b = buttonFor(fileCmd); b.onclick = () => openForm(fileCmd, { period: window.taxPeriod, filed_amount: r.due_with_changes, filed_on: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) }); if (r.filed) { b.disabled = true; b.title = `Filed as ${r.filed.id}.`; } else if (!r.ended) { b.disabled = true; b.title = `${r.period} has not ended yet.`; } bar.append(b); }
-    if (payCmd && r.filed && r.filed.balance > 0) { const b = buttonFor(payCmd); b.onclick = () => openForm(payCmd, { filing_id: r.filed.id, amount: r.filed.balance }); bar.append(b); }
+    if (payCmd && r.filed && r.filed.balance !== 0) { const b = buttonFor(payCmd); b.onclick = () => openForm(payCmd, { filing_id: r.filed.id, amount: Math.abs(r.filed.balance) }); if (r.filed.balance < 0) b.textContent = 'Record the refund'; bar.append(b); }
     main.append(bar);
     const line = (k, v, opts = {}) => `<tr${opts.b ? ' style="font-weight:600"' : ''}><td>${k}</td><td class="num">${v}</td></tr>`;
-    const status = r.filed ? `<span class="pill paid">filed</span> ${r.filed.id}: ${r.filed.filed_amount_display} on ${r.filed.filed_on}${r.filed.agency ? ` with ${esc(r.filed.agency)}` : ''}${r.filed.reference ? `, confirmation ${esc(r.filed.reference)}` : ''}. ${r.filed.balance ? `<span class="pill unreviewed">${r.filed.balance_display} to pay</span>` : '<span class="pill paid">paid</span>'}${r.filed.changed_since ? ' <span class="pill unreviewed">changed since filed</span>' : ''}`
+    const status = r.filed ? `<span class="pill paid">filed</span> ${r.filed.id}: ${r.filed.filed_amount_display} on ${r.filed.filed_on}${r.filed.agency ? ` with ${esc(r.filed.agency)}` : ''}${r.filed.reference ? `, confirmation ${esc(r.filed.reference)}` : ''}. ${r.filed.balance > 0 ? `<span class="pill unreviewed">${r.filed.balance_display} to pay</span>` : r.filed.balance < 0 ? `<span class="pill unreviewed">${r.filed.balance_abs_display} to come back</span>` : `<span class="pill paid">${r.filed.refund ? 'refunded' : 'paid'}</span>`}${r.filed.changed_since ? ' <span class="pill unreviewed">changed since filed</span>' : ''}`
       : r.ended ? (r.due ? '<span class="pill void">not filed</span>' : '<span class="pill">nothing due</span>') : '<span class="pill">so far</span> The period has not ended.';
     main.append($(`<div class="card" style="max-width:720px;margin-bottom:16px"><div class="crumbs">${esc(r.period)}</div><table class="fin" style="max-width:640px"><tbody>
       ${line('Sales', r.gross_display)}${line('Not taxed', r.nontaxable_display)}${line('Taxable sales', r.taxable_display, { b: true })}
       ${r.by_rate.map(x => line(`Tax at ${x.rate} on ${x.base_display}`, x.tax_display)).join('')}
       ${r.credits_tax ? line('Tax given back on credits and returns', `−${r.credits_tax_display}`) : ''}
-      ${line('Tax due for the period', r.due_display, { b: true })}
+      ${r.tax_on_purchases ? line(`Tax paid on ${r.purchases_gross_display} of purchases`, `−${r.tax_on_purchases_display}`) : ''}
+      ${r.tax_back_on_refunds ? line('Tax given back on purchases refunded', r.tax_back_on_refunds_display) : ''}
+      ${line(r.refund ? 'To come back for the period' : 'Tax due for the period', r.refund ? r.due_abs_display : r.due_display, { b: true })}
       ${r.prior_changes.length ? r.prior_changes.map(c => line(`Change to ${esc(c.period)}, filed`, c.change_display)).join('') + line('Due with changes', r.due_with_changes_display, { b: true }) : ''}
       </tbody></table><div style="margin-top:10px">${status}</div>
       ${r.notes.length ? `<ul class="doc" style="margin:10px 0 0 18px;padding:0">${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}</div>`));
@@ -2233,18 +2237,18 @@ async function renderPage() {
   if (view === 'taxowed') {
     head('Sales tax owed', 'What is owed today, beside Sales Tax Payable in the books, and each month: due, filed, paid.');
     const l = await api('tax_liability', {});
-    main.append($(`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;max-width:660px;margin-bottom:14px"><div class="tile"><div class="k">Owed now</div><div class="v">${l.owed_display}</div><div class="s">${l.charged_display} charged, ${l.given_back_display} given back, ${l.paid_display} paid</div></div>
+    main.append($(`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;max-width:660px;margin-bottom:14px"><div class="tile"><div class="k">${l.owed < 0 ? 'Due back now' : 'Owed now'}</div><div class="v">${l.owed < 0 ? l.owed_abs_display : l.owed_display}</div><div class="s">${l.charged_display} charged, ${l.given_back_display} given back${l.claimed ? `, ${l.claimed_display} paid on purchases` : ''}, ${l.paid_out_display ?? l.paid_display} paid${l.refunded ? `, ${l.refunded_display} refunded` : ''}</div></div>
       <div class="tile"><div class="k">Sales Tax Payable in the books</div><div class="v"${l.ties ? '' : ' style="color:var(--warn)"'}>${l.books_display}</div><div class="s">${l.ties ? 'the same, as of today' : 'differs: an entry made to it by hand'}</div></div></div>`));
     if (!l.months.length) { main.append($('<div class="card doc" style="max-width:600px">No tax charged yet.</div>')); return; }
     const t = $('<table><thead><tr><th>Month</th><th class="num">Due</th><th>Filing</th><th class="num">Filed</th><th class="num">Paid</th><th>State</th></tr></thead><tbody></tbody></table>');
-    rowsInto(t, l.months.map(m => ({ ...m, id: m.filing_id })), m => `<td>${esc(m.label)}</td><td class="num">${m.due_display}</td><td>${m.filing_id || ''}</td><td class="num">${m.filed_display || ''}</td><td class="num">${m.paid_display || ''}</td><td><span class="pill ${m.state === 'filed and paid' ? 'paid' : m.state === 'not filed' ? 'void' : m.state.startsWith('changed') || m.state.startsWith('filed,') ? 'unreviewed' : ''}">${m.state}</span></td>`, 'nolink');
+    rowsInto(t, l.months.map(m => ({ ...m, id: m.filing_id })), m => `<td>${esc(m.label)}</td><td class="num">${m.due_display}</td><td>${m.filing_id || ''}</td><td class="num">${m.filed_display || ''}</td><td class="num">${m.paid_display || ''}</td><td><span class="pill ${m.state === 'filed and paid' || m.state === 'filed and refunded' ? 'paid' : m.state === 'not filed' ? 'void' : m.state.startsWith('changed') || m.state.startsWith('filed,') ? 'unreviewed' : ''}">${m.state}</span></td>`, 'nolink');
   }
   if (view === 'taxfilings') {
     head('Filings', 'Each return a person recorded as filed, kept as it stood. A later change to a filed period shows as changed since.');
     const fl = await api('tax_filings', {});
     if (!fl.count) { main.append($('<div class="card doc" style="max-width:600px">Nothing filed yet. When a month is over, read its return on the Return tab, file it with the agency, and record it there.</div>')); return; }
     const t = $('<table><thead><tr><th>Filing</th><th>Period</th><th>Agency</th><th class="num">Filed</th><th class="num">Paid</th><th>On</th><th>State</th></tr></thead><tbody></tbody></table>');
-    rowsInto(t, fl.items, x => `<td>${x.id}</td><td>${esc(x.name)}</td><td>${esc(x.agency || '')}</td><td class="num">${x.filed_amount_display}</td><td class="num">${x.paid_display}</td><td>${x.filed_on}</td><td><span class="pill ${x.balance ? 'unreviewed' : 'paid'}">${x.state}</span>${x.changed_since ? ' <span class="pill unreviewed">changed since</span>' : ''}</td>`, 'tax_filing');
+    rowsInto(t, fl.items, x => `<td>${x.id}</td><td>${esc(x.name)}</td><td>${esc(x.agency || '')}</td><td class="num">${x.filed_amount_display}</td><td class="num">${x.refund ? `${x.paid_abs_display} back` : x.paid_display}</td><td>${x.filed_on}</td><td><span class="pill ${x.balance ? 'unreviewed' : 'paid'}">${x.state}</span>${x.changed_since ? ' <span class="pill unreviewed">changed since</span>' : ''}</td>`, 'tax_filing');
   }
   if (view === 'recbank') {
     head('Bank reconciliation', 'The bank statement against the books: the statement\'s balance, the books\', and every item between them, named. Signing it off is a person\'s act.');

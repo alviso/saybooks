@@ -55,6 +55,9 @@
  *  28. directories   an assistant's tool list has unique names and titles, every hint an explicit
  *                    boolean, and every write destructive unless it only adds; a command that says
  *                    it only adds ran in this suite and changed no row that was there before it
+ *  29. purchase tax  a registered business claims the tax a supplier printed, from a review, a split,
+ *                    a bill or a receipt; the category keeps the rest; a refund gives its share
+ *                    back; more paid than charged is a refund the agency pays, in the bank once
  *
  * A PR that adds a hand-written form, a prefix-less command, or a cross-module UPDATE
  * fails here, not in review.
@@ -810,6 +813,158 @@ for (const tag of R.PERMISSIONS) {
     assert.ok(log.includes('sha256:a4111111111111111f9'), 'a hash is never cut into');
   });
   ok('card numbers: a write keeps the last four, in the books and the audit log; hashes and tracking numbers untouched');
+}
+
+// ------------------------------- 29. tax on purchases: as printed, claimed once, back on a refund
+// A business registered for GST: what suppliers printed comes off the return and the category keeps
+// the rest; a bill's and a receipt's tax reach the row that paid them; a refund gives its share back;
+// more paid than charged is a refund the agency pays, which waits in the bank reconciliation.
+{
+  const G = 'gate29-purchtax'; wsp.wipe(G);
+  const p29 = { workspace: G, actor: 'test', actor_kind: 'human', role: 'owner' }, a29 = { ...p29, actor_kind: 'agent' };
+  const refused = (fn) => { try { fn(); } catch (e) { return e.message; } return null; };
+  H.withClock('2026-08-03', () => {
+    execute('core_set_company_profile', { name: 'Gate29 Ltd', address: '1 Quay St, Auckland', country: 'NZ', currency: 'NZD', tax_label: 'GST', tax_registered: true, tax_rate_bp: 1500 }, p29);
+    execute('core_create_customer', { name: 'Kiwi Client', address: '2 Queen St, Auckland', terms: 'net30' }, p29);
+    const d = execute('solo_draft_invoice', { customer_id: 'C-0001', lines: [{ description: 'Consulting', qty: 1, rate: 100000 }] }, a29);
+    execute('solo_issue_invoice', { invoice_id: d.id }, p29);
+  });
+  H.withClock('2026-09-02', () => {
+    const rows = [['2026-08-04', -11500, 'OFFICEMAX'], ['2026-08-05', -4600, 'THE WAREHOUSE'], ['2026-08-06', -2300, 'ACCOUNT FEE'], ['2026-08-10', -230000, 'DELL NZ'],
+      ['2026-08-12', -5750, 'SPARK NZ'], ['2026-08-20', 5750, 'OFFICEMAX REFUND'], ['2026-08-21', -1000, 'CAFE'], ['2026-08-22', -3000, 'UNKNOWN 1234'], ['2026-08-25', -20000, 'CLIENT LUNCH']];
+    execute('purch_import_statement', { name: 'aug.csv', hash: 'sha256:g29aug', kind: 'bank', account: 'G29 Cheque', currency: 'NZD', period_start: '2026-08-01', period_end: '2026-08-31',
+      opening_balance: 1000000, closing_balance: 727600, rows: rows.map(([date, amount, description], i) => ({ date, amount, description, row_index: i + 1 })) }, a29);
+    const over = refused(() => execute('purch_review_transaction', { transaction_id: 'T-0001', status: 'purchase', category: 'office', tax: 2000, reason: 'printer paper' }, a29));
+    assert.ok(over && /at most .*15\.00.*more than that/.test(over), 'tax above what 15% leaves inside the amount is refused with the numbers (P-29)');
+    const t1 = execute('purch_review_transaction', { transaction_id: 'T-0001', status: 'purchase', category: 'office', tax: 1500, reason: 'printer paper, tax invoice' }, a29);
+    assert.ok(t1.tax === 1500 && t1.net === 10000 && t1.tax_from === 'review', 'the row carries the tax as printed, and the rest is the expense');
+    execute('purch_review_transaction', { transaction_id: 'T-0002', status: 'purchase', category: 'office', reason: 'stationery and lunch' }, a29);
+    const sp = execute('purch_split_transaction', { transaction_id: 'T-0002', parts: [{ amount: 4000, category: 'office', tax: 521 }, { amount: 600, category: 'meals', tax: 78 }], reason: 'the receipt' }, a29);
+    assert.ok(sp.tax === 599 && sp.tax_from === 'split', 'a split row\'s tax is its parts\'');
+    assert.ok(/its parts'/.test(refused(() => execute('purch_review_transaction', { transaction_id: 'T-0002', status: 'purchase', tax: 600, reason: 'x' }, a29)) || ''), 'a split row\'s tax changes only by splitting again');
+    execute('purch_review_transaction', { transaction_id: 'T-0003', status: 'fee', tax: 0, reason: 'bank fee, exempt' }, a29);
+    // The bill is the tax invoice: the row that paid it carries its tax.
+    execute('purch_add_bill', { vendor: 'Dell NZ', number: 'D-778', bill_date: '2026-08-01', due_date: '2026-08-15', amount: 230000, tax: 30000, category: 'equipment' }, a29);
+    execute('purch_approve_bill', { bill_id: 'B-0001' }, p29);
+    const paid = execute('purch_record_bill_payment', { bill_id: 'B-0001', paid_at: '2026-08-10', method: 'bank_transfer', transaction_id: 'T-0004' }, a29);
+    assert.ok(/carries the bill's tax/.test(paid.note) && execute('purch_get_transaction', { transaction_id: 'T-0004' }, p29).tax_from === 'B-0001', 'the bill\'s tax goes to the row that paid it');
+    // So is a receipt: matched, its tax goes to the row; the review that follows keeps it.
+    execute('purch_add_receipt', { name: 'spark-aug.pdf', hash: 'sha256:g29spark', vendor: 'Spark', date: '2026-08-12', total: 5750, tax: 750, currency: 'NZD' }, a29);
+    execute('purch_match_receipt', { receipt_id: 'R-0001', transaction_id: 'T-0005', reason: 'the August phone bill' }, a29);
+    const t5 = execute('purch_review_transaction', { transaction_id: 'T-0005', status: 'recurring', vendor: 'Spark', category: 'phone', reason: 'monthly phone' }, a29);
+    assert.ok(t5.tax === 750 && t5.tax_from === 'R-0001', 'a matched receipt\'s tax stays with its row through a review');
+    const lr = execute('purch_link_refund', { refund_transaction_id: 'T-0006', purchase_transaction_id: 'T-0001', reason: 'returned half the paper' }, a29);
+    assert.strictEqual(lr.tax_back, 750, 'a refund of half gives back half the purchase\'s tax');
+    execute('purch_review_transaction', { transaction_id: 'T-0007', status: 'purchase', category: 'meals', tax: 130, reason: 'coffee' }, a29);
+    assert.strictEqual(execute('purch_review_transaction', { transaction_id: 'T-0007', status: 'transfer', category: 'owner draw', reason: 'was personal' }, a29).tax, null, 'a row that is no longer spending carries no tax');
+    execute('purch_review_transaction', { transaction_id: 'T-0007', status: 'purchase', category: 'meals', reason: 'business after all, no receipt' }, a29);
+    assert.ok(/pays back/.test(refused(() => execute('purch_review_transaction', { transaction_id: 'T-0009', status: 'purchase', category: 'client costs', reimbursable_by: 'Kiwi Client', tax: 2608, reason: 'lunch on the client' }, a29)) || ''), 'a work expense someone pays back is theirs to claim');
+    execute('purch_review_transaction', { transaction_id: 'T-0009', status: 'purchase', category: 'client costs', reimbursable_by: 'Kiwi Client', reason: 'lunch on the client' }, a29);
+
+    const r = execute('tax_return', { period: '2026-08' }, a29);
+    assert.ok(r.tax_collected === 15000 && r.tax_on_purchases === 1500 + 599 + 30000 + 750 && r.tax_back_on_refunds === 750 && r.tax_claimed === 32099, 'the return takes off the tax on purchases, less what the refund gave back (TAX-9)');
+    assert.ok(r.due === -17099 && r.refund && r.purchases_gross === 11500 + 4600 + 230000 + 5750, 'more paid than charged: the return is a refund');
+    assert.ok(r.unreviewed_rows.map(x => x.id).join() === 'T-0008' && r.tax_unstated_rows.map(x => x.id).join() === 'T-0007', 'the return names money out not reviewed, and a purchase that does not say its tax');
+    execute('purch_review_transaction', { transaction_id: 'T-0008', status: 'purchase', category: 'sundry', tax: 0, reason: 'parking, no GST receipt' }, a29);
+    assert.ok(!execute('tax_return', { period: '2026-08' }, a29).unreviewed_rows.length, 'reviewed, it is named no more');
+    const fin = execute('bridge_financials', { from: '2026-08-01', to: '2026-08-31' }, p29);
+    const exp = (k) => (fin.profit_and_loss.expenses.find(x => x.account === k) || {}).amount;
+    assert.ok(exp('office') === 10000 + 3479 - 5000 && exp('meals') === 522 + 1000 && exp('equipment') === 200000 && exp('phone') === 5000 && exp('Bank Fees') === 2300, 'each category carries the amount without its tax, net of the refund');
+    assert.ok(fin.balanced && fin.ties.every(t => t.ties), 'the books balance and the account ties to its statement');
+    const li = execute('tax_liability', { as_of: '2026-08-31' }, p29);
+    assert.ok(li.owed === -17099 && li.books === -17099 && li.ties, 'Sales Tax Payable in the books agrees: the agency owes it (TAX-7)');
+
+    const fl = execute('tax_record_filing', { period: '2026-08', filed_amount: -17099, filed_on: '2026-09-01', agency: 'Inland Revenue', reference: 'GST-AUG', reason: 'August GST return, refund' }, p29);
+    assert.ok(fl.refund && fl.state === 'filed, refund not received', 'a filing below zero is a refund waiting to come back');
+    assert.ok(/more than that/.test(refused(() => execute('tax_record_payment', { filing_id: fl.id, amount: 17100, paid_on: '2026-09-02' }, a29)) || ''), 'never more back than the filing says (TAX-6)');
+    const back = execute('tax_record_payment', { filing_id: fl.id, amount: 17099, paid_on: '2026-09-02', method: 'ach', reference: 'IRD-REFUND' }, a29);
+    assert.ok(back.state === 'filed and refunded' && back.balance === 0, 'the refund received settles the filing');
+    const after = execute('tax_liability', {}, p29);
+    assert.ok(after.owed === 0 && after.books === 0 && after.ties, 'refunded, nothing is owed either way and the books agree');
+    assert.ok(/refunded in full/.test(refused(() => execute('tax_record_payment', { filing_id: fl.id, amount: 1, paid_on: '2026-09-02' }, a29)) || ''), 'a settled refund takes nothing more');
+    const rec = MODULES.find(m => m.name === 'bankrec');
+    assert.ok(wsp.use(G, () => rec.api.views.cashItems()).some(c => c.key === `salestax:payment:${back.payment_id}` && c.amount === 17099), 'the refund waits in the bank reconciliation as money in');
+  });
+  // An unregistered business claims nothing; zero still says "none".
+  {
+    const G2 = 'gate29-unregistered'; wsp.wipe(G2);
+    const u = { workspace: G2, actor: 'test', actor_kind: 'human', role: 'owner' };
+    H.withClock('2026-09-02', () => {
+      execute('core_set_company_profile', { name: 'Gate29 Sole', address: '3 Lane, Napier', country: 'NZ', currency: 'NZD', tax_registered: false }, u);
+      execute('purch_import_statement', { name: 'u.csv', hash: 'sha256:g29unreg', kind: 'bank', account: 'G29U Cheque', currency: 'NZD', period_start: '2026-08-01', period_end: '2026-08-31',
+        opening_balance: 50000, closing_balance: 38500, rows: [{ date: '2026-08-04', amount: -11500, description: 'OFFICEMAX', row_index: 1 }] }, u);
+      assert.ok(/not registered/.test(refused(() => execute('purch_review_transaction', { transaction_id: 'T-0001', status: 'purchase', category: 'office', tax: 1500, reason: 'paper' }, u)) || ''), 'an unregistered business is refused tax on purchases');
+      assert.strictEqual(execute('purch_review_transaction', { transaction_id: 'T-0001', status: 'purchase', category: 'office', tax: 0, reason: 'paper' }, u).tax, 0, 'zero still says it carries none');
+    });
+  }
+  // A receipt's tax is claimed once, wherever the receipt ends up; a row that cannot carry tax never takes it.
+  {
+    const G4 = 'gate29-edges'; wsp.wipe(G4);
+    const p = { workspace: G4, actor: 'test', actor_kind: 'human', role: 'owner' }, a = { ...p, actor_kind: 'agent' };
+    const tx = (id) => execute('purch_get_transaction', { transaction_id: id }, p);
+    H.withClock('2026-10-05', () => {
+      execute('core_set_company_profile', { name: 'Gate29 Edges Ltd', address: '4 Wharf Rd, Lyttelton', country: 'NZ', currency: 'NZD', tax_label: 'GST', tax_registered: true, tax_rate_bp: 1500 }, p);
+      const rows = [['2026-09-03', -11500, 'OFFICEMAX A'], ['2026-09-03', -11500, 'OFFICEMAX B'], ['2026-09-04', -11500, 'PAPER PLUS'], ['2026-09-05', -5000, 'PART PAYMENT'],
+        ['2026-09-06', -11500, 'CLIENT DINNER'], ['2026-09-07', -2300, 'STRIPE FEE'], ['2026-09-08', -5000, 'G29 CONSULTANT']];
+      execute('purch_import_statement', { name: 'sep.csv', hash: 'sha256:g29sep', kind: 'bank', account: 'G29E Cheque', currency: 'NZD', period_start: '2026-09-01', period_end: '2026-09-30',
+        opening_balance: 500000, closing_balance: 441700, rows: rows.map(([date, amount, description], i) => ({ date, amount, description, row_index: i + 1 })) }, a);
+      const receipt = (name, total) => execute('purch_add_receipt', { name, hash: `sha256:${name}`, vendor: 'OfficeMax', date: '2026-09-03', total, tax: 1500, currency: 'NZD' }, a).id;
+      // Matched to the wrong row, sent back by a review form, then moved: claimed on the right row only.
+      const r1 = receipt('g29-r1', 11500);
+      execute('purch_match_receipt', { receipt_id: r1, transaction_id: 'T-0001', reason: 'looks like it' }, a);
+      execute('purch_review_transaction', { transaction_id: 'T-0001', status: 'purchase', category: 'office', tax: 1500, reason: 'the form, as it was' }, a);
+      assert.strictEqual(tx('T-0001').tax_from, r1, 'the same figure sent back keeps where it came from');
+      execute('purch_unmatch_receipt', { receipt_id: r1, reason: 'wrong row' }, a);
+      execute('purch_match_receipt', { receipt_id: r1, transaction_id: 'T-0002', reason: 'the right one' }, a);
+      execute('purch_review_transaction', { transaction_id: 'T-0002', status: 'purchase', category: 'office', reason: 'paper' }, a);
+      assert.ok(tx('T-0001').tax == null && tx('T-0002').tax === 1500, 'the receipt\'s tax left with it: claimed on one row');
+      // Split from the receipt, then the receipt taken away: the parts' tax goes with it.
+      const r2 = receipt('g29-r2', 11500);
+      execute('purch_review_transaction', { transaction_id: 'T-0003', status: 'purchase', category: 'office', reason: 'stationery' }, a);
+      execute('purch_match_receipt', { receipt_id: r2, transaction_id: 'T-0003', reason: 'the receipt' }, a);
+      execute('purch_split_transaction', { transaction_id: 'T-0003', parts: [{ amount: 10000, category: 'office', tax: 1304 }, { amount: 1500, category: 'meals', tax: 196 }], reason: 'the receipt' }, a);
+      execute('purch_unmatch_receipt', { receipt_id: r2, reason: 'not this one' }, a);
+      assert.ok(tx('T-0003').tax == null && tx('T-0003').tax_claimed === 0, 'unmatched, the split row claims nothing from it');
+      // A receipt matched to part of it: the match stands, its tax does not move.
+      const r3 = receipt('g29-r3', 11500);
+      const part = execute('purch_match_receipt', { receipt_id: r3, transaction_id: 'T-0004', reason: 'paid in two goes', override: true }, a);
+      assert.ok(part.matched && /is not this row's/.test(part.note) && tx('T-0004').tax == null, 'a receipt for more than the row matches, and its tax is left for the person to state');
+      // A work expense never takes a receipt's tax, and can still be split.
+      execute('purch_review_transaction', { transaction_id: 'T-0005', status: 'purchase', category: 'client costs', reimbursable_by: 'Kiwi Client', reason: 'dinner on the client' }, a);
+      const r4 = receipt('g29-r4', 11500);
+      assert.ok(/pays back/.test(execute('purch_match_receipt', { receipt_id: r4, transaction_id: 'T-0005', reason: 'the dinner' }, a).note) && tx('T-0005').tax == null, 'a work expense leaves the receipt\'s tax on the receipt');
+      execute('purch_split_transaction', { transaction_id: 'T-0005', parts: [{ amount: 10000, category: 'client costs' }, { amount: 1500, category: 'drinks' }], reason: 'the bill' }, a);
+      // Marked as paid back, then found to be a fee: the fee's tax is claimed.
+      execute('purch_review_transaction', { transaction_id: 'T-0006', status: 'purchase', category: 'fees', reimbursable_by: 'Kiwi Client', reason: 'thought so' }, a);
+      assert.strictEqual(execute('purch_review_transaction', { transaction_id: 'T-0006', status: 'fee', category: 'card fees', tax: 300, reason: 'Stripe invoice' }, a).tax_claimed, 300, 'a fee is never paid back, so its tax counts');
+      // A row that paid a bill on a purchase order: the order's bill was booked at approval, so the row takes no tax.
+      execute('core_create_item', { sku: 'G29-SVC', name: 'Gate29 review', unit_price: 5000, stocked: false }, p);
+      const po = execute('p2p_create_po', { vendor: 'G29 Consultant', lines: [{ item_id: 'G29-SVC', qty: 1, unit_price: 5000 }] }, a);
+      execute('p2p_issue_po', { po_id: po.id }, a);
+      const ob = execute('p2p_record_vendor_bill', { po_id: po.id, number: 'C-9', bill_date: '2026-09-02', terms_days: 30, lines: [{ item_id: 'G29-SVC', qty: 1, unit_price: 5000 }] }, a);
+      execute('purch_approve_bill', { bill_id: ob.id }, p);
+      execute('purch_record_bill_payment', { bill_id: ob.id, paid_at: '2026-09-08', transaction_id: 'T-0007' }, a);
+      assert.ok(/bill on a purchase order/.test(refused(() => execute('purch_review_transaction', { transaction_id: 'T-0007', status: 'purchase', tax: 652, reason: 'x' }, a)) || ''), 'a row that paid an order\'s bill is refused tax of its own');
+      const r = execute('tax_return', { period: '2026-09' }, a);
+      const unstated = r.tax_unstated_rows.map(x => x.id);
+      assert.ok(r.tax_on_purchases === 1500 + 300 && unstated.includes('T-0001') && !unstated.includes('T-0005') && !unstated.includes('T-0007'), 'the return claims each receipt once and asks nothing of rows that cannot carry tax');
+      assert.ok(execute('tax_liability', {}, p).ties, 'and the books agree');
+    });
+  }
+  // A US sales tax is charged on sales and gives nothing back on purchases.
+  {
+    const G3 = 'gate29-us'; wsp.wipe(G3);
+    const u = { workspace: G3, actor: 'test', actor_kind: 'human', role: 'owner' };
+    H.withClock('2026-09-02', () => {
+      execute('core_set_company_profile', { name: 'Gate29 Inc', address: '1 Main St, Oakland, CA', country: 'US', currency: 'USD', tax_label: 'Sales tax', tax_registered: true, tax_rate_bp: 875 }, u);
+      execute('purch_import_statement', { name: 'us.csv', hash: 'sha256:g29us', kind: 'bank', account: 'G29 Checking', currency: 'USD', period_start: '2026-08-01', period_end: '2026-08-31',
+        opening_balance: 50000, closing_balance: 39125, rows: [{ date: '2026-08-04', amount: -10875, description: 'STAPLES', row_index: 1 }] }, u);
+      assert.ok(/gives nothing back on purchases/.test(refused(() => execute('purch_review_transaction', { transaction_id: 'T-0001', status: 'purchase', category: 'office', tax: 875, reason: 'paper' }, u)) || ''), 'a US sales tax is not claimed back');
+      execute('purch_review_transaction', { transaction_id: 'T-0001', status: 'purchase', category: 'office', reason: 'paper' }, u);
+      assert.ok(!execute('tax_return', { period: '2026-08' }, u).tax_unstated_rows.length && execute('purch_vocabulary', {}, u).tax.claimed === false, 'and its return asks nothing of its purchases');
+    });
+  }
+  ok('tax on purchases: claimed as the supplier printed it, from a review, a split, a bill or a receipt; the category keeps the rest; a refund gives its share back; a refund return waits in the bank; never under a US sales tax');
 }
 
 // ------------------------------------------- 28. directories: the tool list a reviewer scans

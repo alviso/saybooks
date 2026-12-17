@@ -17,7 +17,7 @@ const OPEN_BILL = ['open', 'approved'];
 function billView(id) {
   const b = need('purch_bill', id, 'bill');
   const days = b.due_date ? Math.floor((Date.parse(b.due_date) - Date.parse(today())) / 864e5) : null;
-  return { ...b, name: `${vendorName(b.vendor_id) || 'Bill'}${b.number ? ' ' + b.number : ''}`, vendor: vendorName(b.vendor_id), amount_display: money(b.amount, b.currency),
+  return { ...b, name: `${vendorName(b.vendor_id) || 'Bill'}${b.number ? ' ' + b.number : ''}`, vendor: vendorName(b.vendor_id), amount_display: money(b.amount, b.currency), tax_display: b.tax == null ? null : money(b.tax, b.currency),
     due_in_days: OPEN_BILL.includes(b.status) ? days : null, overdue: OPEN_BILL.includes(b.status) && days < 0 };
 }
 function bills({ status } = {}) {
@@ -130,13 +130,16 @@ function rules({ include_ended } = {}) {
 function transactionView(id) {
   const t = need('purch_transaction', id, 'transaction');
   const receipt = db().prepare('SELECT id, name, total, date FROM purch_receipt WHERE transaction_id = ?').get(id) || null;
-  const split = splitsOf(id).map(l => ({ ...l, amount_display: money(l.amount, t.currency) }));
+  const legs = splitsOf(id);
+  const split = legs.map(l => ({ ...l, amount_display: money(l.amount, t.currency), tax_display: l.tax == null ? null : money(l.tax, t.currency) }));
+  const claim = rowTax(t, legs);   // P-29: what the books post to Sales Tax Payable for it
   return { ...t, vendor: vendorName(t.vendor_id), amount_display: money(t.amount, t.currency), spend: t.amount < 0 ? -t.amount : 0, receipt,
+    tax_display: t.tax == null ? null : money(t.tax, t.currency), tax_claimed: claim, net: t.amount < 0 ? -t.amount - claim : null, net_display: t.amount < 0 ? money(-t.amount - claim, t.currency) : null,
     split, split_into: split.length, source_name: (get('purch_source', t.source_id) || {}).name || null, suggested: suggestionFor(t) };
 }
 function receiptView(id) {
   const r = need('purch_receipt', id, 'receipt');
-  return { ...r, matched: !!r.transaction_id, total_display: money(r.total, r.currency) };
+  return { ...r, matched: !!r.transaction_id, total_display: money(r.total, r.currency), tax_display: r.tax == null ? null : money(r.tax, r.currency) };
 }
 
 // ---------------------------------------------------------------- periods: declared, then confirmed
@@ -212,7 +215,7 @@ function transactions({ from, to, status, source_id, vendor, category, limit } =
   const rows = db().prepare(`SELECT t.*, v.name AS vendor, r.id AS receipt_id FROM purch_transaction t LEFT JOIN purch_vendor v ON v.id = t.vendor_id LEFT JOIN purch_receipt r ON r.transaction_id = t.id
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY t.date DESC, t.id DESC LIMIT ?`).all(...args, limit || 500);
   const rl = activeRules();
-  const items = rows.map(r => ({ ...r, amount_display: money(r.amount, r.currency), has_receipt: !!r.receipt_id, suggested: suggestionFor(r, rl) }));
+  const items = rows.map(r => ({ ...r, amount_display: money(r.amount, r.currency), tax_display: r.tax == null ? null : money(r.tax, r.currency), has_receipt: !!r.receipt_id, suggested: suggestionFor(r, rl) }));
   const unreviewed = items.filter(i => i.status === 'unreviewed').length;
   return { count: items.length, unreviewed, suggested: items.filter(i => i.suggested).length, items, spend_by_currency: spendOf(items.filter(i => i.status === 'purchase' || i.status === 'recurring' || (i.status === 'unreviewed' && i.amount < 0))) };
 }
@@ -279,8 +282,83 @@ function vocabulary() {
   const subs = db().prepare("SELECT s.id, v.name AS vendor, s.cadence, s.amount, s.currency, s.status FROM purch_subscription s JOIN purch_vendor v ON v.id = s.vendor_id ORDER BY v.name").all();
   const unreviewed = db().prepare("SELECT COUNT(*) n FROM purch_transaction WHERE status = 'unreviewed'").get().n;
   const standing = activeRules().map(r => ({ id: r.id, label: r.label, category: r.category, status: r.status, window: windowText(r), match: r.match || null, vendor: r.vendor || null }));
-  return { statuses, cadences: ['weekly', 'monthly', 'yearly'], categories, vendors, subscriptions: subs, rules: standing, unreviewed,
+  const loc = H.locale();
+  const tax = claimsTax(loc)
+    ? { claimed: true, label: loc.tax_label || 'Tax', rate: pct(loc.tax_rate_bp), currency: loc.currency || null,
+        how: `The company is registered for ${loc.tax_label || 'the tax'}: for each purchase, recurring charge or fee in ${loc.currency || 'its currency'}, pass tax, the ${loc.tax_label || 'tax'} the supplier's invoice or receipt prints (0 when it prints none). Never work it out from the rate; a row whose tax you do not know stays without it and the return names it.` }
+    : { claimed: false, label: loc.tax_label || null, how: loc.tax_registered ? 'A US sales tax gives nothing back on purchases: what was paid is part of the cost. Leave tax out.' : 'The company is not registered for GST or VAT, so tax on purchases is not claimed: leave tax out.' };
+  return { statuses, cadences: ['weekly', 'monthly', 'yearly'], categories, vendors, subscriptions: subs, rules: standing, unreviewed, tax,
     note: categories.length ? 'Propose from these categories and vendors first; a new word is fine when nothing fits, but say it is new.' : 'No categories yet — propose plain words and let the person rename them before writing.' };
+}
+
+// ---------------------------------------------------------------- tax on purchases (1.1)
+/** Statuses whose money out can carry tax a registered business claims back. */
+const TAXED = new Set(['purchase', 'recurring', 'fee']);
+const TAX_ACCOUNT = 'Sales Tax Payable';
+/** A GST or VAT gives back what a registered business paid on purchases; a US sales tax does not. */
+const claimsTax = (loc = H.locale()) => !!loc.tax_registered && String(loc.country || '').toUpperCase() !== 'US';
+/** The most tax a gross amount can hold at a rate: the check that catches a misread figure. */
+const taxCeiling = (gross, bp) => Math.ceil(gross * bp / (10000 + bp));
+/**
+ * P-29: a tax figure stated for a gross amount, as the supplier printed it. Zero always passes;
+ * anything more needs a registered company, its own currency, and no more than its rate allows.
+ * Returns the figure, or throws the refusal that names the numbers.
+ */
+function checkTax(tax, gross, currency, what) {
+  const { Rejected } = require('../../registry.js');
+  const loc = H.locale(), label = loc.tax_label || 'Tax';
+  if (!Number.isInteger(tax) || tax < 0) throw new Rejected(`tax is the ${label} inside the amount as printed, in whole minor units, zero or more.`);
+  if (!tax) return 0;
+  if (!loc.tax_registered) throw new Rejected(`The company is not registered for ${label}, so tax on purchases is not claimed here. If it is registered, say so in the company profile first (core_set_company_profile); otherwise leave tax out.`);
+  if (!claimsTax(loc)) throw new Rejected(`A US sales tax gives nothing back on purchases: what was paid is part of the cost. Leave tax out.`);
+  const cur = loc.currency || 'USD';
+  if (currency !== cur) throw new Rejected(`${what} is in ${currency}; ${label} is claimed in ${cur}, the company's currency. Leave tax out of it.`);
+  if (!(tax < gross)) throw new Rejected(`${what} is ${money(gross, currency)}; the ${label} inside it cannot be ${money(tax, currency)}. Read the tax line again.`);
+  if (loc.tax_rate_bp) {
+    const cap = taxCeiling(gross, loc.tax_rate_bp);
+    if (tax > cap) throw new Rejected(`${what} is ${money(gross, currency)}; ${label} at ${pct(loc.tax_rate_bp)} inside it is at most ${money(cap, currency)}, and ${money(tax, currency)} is more than that. Read the tax line on the invoice or receipt again.`);
+  }
+  return tax;
+}
+/** The bill on a purchase order this row paid, or null: another area booked that bill, tax and all, when it was approved. */
+function orderBillPaidBy(txId) {
+  let bills = [];
+  try { bills = db().prepare('SELECT id FROM purch_bill WHERE transaction_id = ?').all(txId); } catch { return null; }
+  const b = bills.find(x => onAccrual(x.id));
+  return b ? b.id : null;
+}
+/**
+ * Why a spending row carries no tax of its own, or null: someone else pays it back (only purchases
+ * and recurring charges are paid back), or it paid an order's bill the books took at approval.
+ * One sentence, for every refusal it causes.
+ */
+function taxBlock(t, status = t.status, reimbursable = t.reimbursable_by) {
+  if (reimbursable && ['purchase', 'recurring'].includes(status)) return `${t.id} is a work expense ${reimbursable} pays back; the tax on it is theirs to claim, not these books'.`;
+  const ob = orderBillPaidBy(t.id);
+  if (ob) return `${t.id} pays ${ob}, a bill on a purchase order the books took when it was approved; its tax is the order's, not this row's.`;
+  return null;
+}
+/** Can this row carry tax the books claim: money out, reviewed as spending, nothing blocking it. */
+const carriesTax = (t) => TAXED.has(t.status) && t.amount < 0 && !taxBlock(t);
+/** The tax a spending row posts, or 0. A split row's is its parts'. */
+function rowTax(t, legs = splitsOf(t.id)) {
+  if (!carriesTax(t)) return 0;
+  return legs.length ? legs.reduce((n, l) => n + (l.tax || 0), 0) : (t.tax || 0);
+}
+/** P-29: a refund gives back the purchase's tax in the share it gives back of its amount; all of a purchase's refunds together give back its tax exactly. */
+function refundTax(refundTx) {
+  const links = activeRefunds();
+  const link = links.find(r => r.refund_tx === refundTx); if (!link) return 0;
+  const p = get('purch_transaction', link.purchase_tx); if (!p) return 0;
+  const pt = rowTax(p); if (!pt) return 0;
+  const gross = -p.amount;
+  let before = 0;
+  for (const l of links.filter(r => r.purchase_tx === p.id)) {
+    const amt = (get('purch_transaction', l.refund_tx) || {}).amount || 0;
+    if (l.refund_tx === refundTx) return Math.round(pt * Math.min(before + amt, gross) / gross) - Math.round(pt * Math.min(before, gross) / gross);
+    before += amt;
+  }
+  return 0;
 }
 
 /**
@@ -289,12 +367,14 @@ function vocabulary() {
  *   spending  → debit the category, credit the account it was paid from
  *   fee       → debit Bank Fees, credit that account
  *   income    → debit that account, credit the category
+ * Spending that carries tax (P-29) debits the category with the rest and Sales Tax Payable with
+ * the tax, which a registered business claims back; a refund of it gives its share back there.
  * A transfer is the person's own money moving between their own accounts, so it posts
  * nothing; neither does an unreviewed or ignored row. Categories and statement accounts are
  * the person's words: the ledger bridge maps each onto their chart, and refuses to export
  * while one is unmapped.
  */
-const splitsOf = (id) => { try { return db().prepare('SELECT amount, category, note FROM purch_split WHERE transaction_id = ? ORDER BY pos').all(id); } catch { return []; } };
+const splitsOf = (id) => { try { return db().prepare('SELECT amount, category, note, tax FROM purch_split WHERE transaction_id = ? ORDER BY pos').all(id); } catch { return []; } };
 
 function journalLines({ from, to } = {}) {
   const inRange = (d) => (!from || d >= from) && (!to || d <= to);
@@ -330,8 +410,9 @@ function journalLines({ from, to } = {}) {
       // A fee with a word posts to it (interest is interest, an annual fee is a fee), else Bank Fees.
       const fc = (t.category || '').trim();
       const feeAcct = fc ? { account: fc, map: { kind: 'category', key: fc, role: 'expense' } } : { account: 'Bank Fees' };
-      out.push({ date: t.date, memo: `Fee · ${t.description}`, customer: null, currency: t.currency, source: t.id,
-        lines: t.amount < 0 ? [{ ...feeAcct, debit: amount }, { ...paidFrom, credit: amount }] : [{ ...paidFrom, debit: amount }, { ...feeAcct, credit: amount }] });
+      const tax = rowTax(t, []);   // P-29: a merchant's fee can carry tax; a bank's usually does not
+      out.push({ date: t.date, memo: `Fee · ${t.description}`, customer: null, currency: t.currency, source: t.id, ...(tax ? { tax_in: { tax, gross: amount } } : {}),
+        lines: t.amount < 0 ? [{ ...feeAcct, debit: amount - tax }, ...(tax ? [{ account: TAX_ACCOUNT, debit: tax }] : []), { ...paidFrom, credit: amount }] : [{ ...paidFrom, debit: amount }, { ...feeAcct, credit: amount }] });
     } else if (t.status === 'reimbursement') {
       // P-27: money that paid back work expenses takes them back out of their own categories.
       const items = reimbursementItems(t.id);
@@ -340,8 +421,9 @@ function journalLines({ from, to } = {}) {
     } else if (t.status === 'refund') {
       // P-21: money back takes back spending in the purchase's own category; it is not income.
       const rc = (t.category || '').trim() || 'Uncategorised spending';
-      out.push({ date: t.date, memo: `Refund · ${who}`, customer: t.vendor || null, currency: t.currency, source: t.id,
-        lines: [{ ...paidFrom, debit: amount }, { account: rc, map: { kind: 'category', key: t.category ? rc : '(uncategorised)', role: 'expense' }, credit: amount }] });
+      const back = refundTax(t.id);   // P-29: and the purchase's tax, in the same share
+      out.push({ date: t.date, memo: `Refund · ${who}`, customer: t.vendor || null, currency: t.currency, source: t.id, ...(back ? { tax_in: { tax: -back, gross: -amount } } : {}),
+        lines: [{ ...paidFrom, debit: amount }, { account: rc, map: { kind: 'category', key: t.category ? rc : '(uncategorised)', role: 'expense' }, credit: amount - back }, ...(back ? [{ account: TAX_ACCOUNT, credit: back }] : [])] });
     } else if (t.status === 'transfer') {
       // A transfer is real money leaving or entering this account: it must post, or the ledger's
       // bank balance stops tying to the statement. The category names the other side (savings,
@@ -362,20 +444,43 @@ function journalLines({ from, to } = {}) {
       out.push({ date: t.date, memo: `Received · ${who}`, customer: t.vendor || null, currency: t.currency, source: t.id,
         lines: [{ ...paidFrom, debit: amount }, ...credits] });
     } else if (paysAccrued.has(t.id) && t.amount < 0) {
+      // The order's bill was booked at approval, by the p2p area; any tax on it is that area's to post.
       out.push({ date: t.date, memo: `Paid ${paysAccrued.get(t.id)} · ${who}`, customer: t.vendor || null, currency: t.currency, source: t.id,
         lines: [{ account: 'Accounts Payable', debit: amount }, { ...paidFrom, credit: amount }] });
     } else {
       // A split row posts one leg per part, all against the one account the money moved on.
+      // P-29: tax inside a row (or inside each part) goes to Sales Tax Payable; the category takes the rest.
       const legs = splitsOf(t.id);
       const cat = (t.category || '').trim();
+      const tax = rowTax(t, legs);
       const debits = legs.length
-        ? legs.map(l => ({ account: l.category, map: { kind: 'category', key: l.category, role: 'expense' }, debit: l.amount }))
-        : [{ account: cat || 'Uncategorised spending', map: { kind: 'category', key: cat || '(uncategorised)', role: 'expense' }, debit: amount }];
-      out.push({ date: t.date, memo: `${who}${t.ref ? ' · ' + t.ref : ''}`, customer: t.vendor || null, currency: t.currency, source: t.id,
-        lines: [...debits, { ...paidFrom, credit: amount }] });
+        ? legs.map(l => ({ account: l.category, map: { kind: 'category', key: l.category, role: 'expense' }, debit: l.amount - (tax ? (l.tax || 0) : 0) }))
+        : [{ account: cat || 'Uncategorised spending', map: { kind: 'category', key: cat || '(uncategorised)', role: 'expense' }, debit: amount - tax }];
+      out.push({ date: t.date, memo: `${who}${t.ref ? ' · ' + t.ref : ''}`, customer: t.vendor || null, currency: t.currency, source: t.id, ...(tax ? { tax_in: { tax, gross: amount } } : {}),
+        lines: [...debits, ...(tax ? [{ account: TAX_ACCOUNT, debit: tax }] : []), { ...paidFrom, credit: amount }] });
     }
   }
   return out;
+}
+
+/**
+ * P-29, for the salestax area's return: the tax on purchases exactly as the journal posts it (so the
+ * return and Sales Tax Payable cannot disagree), dated the day the money moved; refunds give theirs
+ * back as negative lines. With it, the money out a return should name: rows not reviewed yet, and
+ * spending that has not said whether it carries tax.
+ */
+function inputTaxLines() {
+  const lines = journalLines({}).filter(e => e.tax_in)
+    .map(e => ({ doc: e.source, date: e.date, currency: e.currency, vendor: e.customer || null, what: e.memo, gross: e.tax_in.gross, tax: e.tax_in.tax, kind: e.tax_in.tax < 0 ? 'refund' : 'purchase' }));
+  let rows = [];
+  try { rows = db().prepare("SELECT id, date, amount, currency, status, description, tax, reimbursable_by, vendor_id FROM purch_transaction WHERE amount < 0 AND status IN ('unreviewed','purchase','recurring','fee') ORDER BY date, id").all(); } catch { rows = []; }
+  const elsewhere = postedElsewhere(), pairs = pairIndex();
+  rows = rows.filter(t => !elsewhere.has(t.id) && !pairs.has(t.id));
+  const brief = (t) => ({ id: t.id, date: t.date, currency: t.currency, amount: t.amount, description: t.description });
+  const claims = claimsTax();   // only a business that claims tax back needs its purchases named
+  return { claims, lines,
+    unreviewed: claims ? rows.filter(t => t.status === 'unreviewed').map(brief) : [],
+    unstated: claims ? rows.filter(t => t.status !== 'unreviewed' && t.tax == null && carriesTax(t) && !splitsOf(t.id).some(l => l.tax != null)).map(brief) : [] };
 }
 
 /**
@@ -884,4 +989,4 @@ function receiptsDue({ as_of } = {}) {
     warranties: rows.filter(r => r.warranty_until && r.warranty_until >= day).map(r => ({ id: r.id, vendor: r.vendor, date: r.date, total_display: money(r.total, r.currency), warranty_until: r.warranty_until, days_left: days(r.warranty_until) })) };
 }
 
-module.exports = { reimbursements, reimbursementItems, reimbursementOf, activeReimbursements, TAX_TAGS, categoryTags, year, receiptsDue, refunds, seriesView, billSeries, billPaymentCandidates, upcoming, activeSeriesFor, CADENCE_MONTHS, postedElsewhere, cardFacts, cardDues, cardCosts, activeRefunds, refundedOf, refundView, refundCandidates, pct, PAY_WORDS, pairIndex, transferView, transferCandidates, oneSided, transfers, rowWithAccount, ACCOUNT_KINDS, STATEMENT_KIND, accountKindFor, accountView, accounts, netWorth, statementsOf, chainIssues, balanceOf, matchedRows, statementRows, billView, bills, payables, unpaidBills, approvalHold, onAccrual, statementAccounts, activeRules, ruleMatches, suggestionFor, ruleView, rules, windowText, splitsOf, journalLines, journalOmitted, mappableKeys, vocabulary, transactionView, receiptView, subscriptionView, subscriptions, transactions, purchases, receipts, sources, sourceView, receiptCandidates, addPeriod, norm, vendorName };
+module.exports = { TAXED, TAX_ACCOUNT, claimsTax, taxCeiling, checkTax, taxBlock, carriesTax, orderBillPaidBy, rowTax, refundTax, inputTaxLines, reimbursements, reimbursementItems, reimbursementOf, activeReimbursements, TAX_TAGS, categoryTags, year, receiptsDue, refunds, seriesView, billSeries, billPaymentCandidates, upcoming, activeSeriesFor, CADENCE_MONTHS, postedElsewhere, cardFacts, cardDues, cardCosts, activeRefunds, refundedOf, refundView, refundCandidates, pct, PAY_WORDS, pairIndex, transferView, transferCandidates, oneSided, transfers, rowWithAccount, ACCOUNT_KINDS, STATEMENT_KIND, accountKindFor, accountView, accounts, netWorth, statementsOf, chainIssues, balanceOf, matchedRows, statementRows, billView, bills, payables, unpaidBills, approvalHold, onAccrual, statementAccounts, activeRules, ruleMatches, suggestionFor, ruleView, rules, windowText, splitsOf, journalLines, journalOmitted, mappableKeys, vocabulary, transactionView, receiptView, subscriptionView, subscriptions, transactions, purchases, receipts, sources, sourceView, receiptCandidates, addPeriod, norm, vendorName };

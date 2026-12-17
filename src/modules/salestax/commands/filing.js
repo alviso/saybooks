@@ -1,7 +1,7 @@
 'use strict';
 /**
- * Recording a filed return (a person's act, TAX-3) and the payment that follows (TAX-6). Nothing
- * here files or pays anything: it records what the person did on the agency's site.
+ * Recording a filed return (a person's act, TAX-3) and the payment or refund that follows (TAX-6).
+ * Nothing here files or pays anything: it records what the person did on the agency's site.
  */
 const { defineCommand, f, Rejected } = require('../../../registry.js');
 const H = require('../../../db.js');
@@ -17,11 +17,11 @@ defineCommand({
   title: 'Record a filed return', group: 'Sales tax', subject: 'tax_filing', scope: 'collection',
   human_only: 'Filing a sales tax return is the person\'s signature to the tax agency.',
   summary: 'Record that a sales tax return was filed for a period: what was filed, when, with whom, and the confirmation. The return is kept as it stood.',
-  doctrine: 'The person files on the agency\'s site, then records it here: the period, the amount filed, the day and the confirmation. An agent prepares the return (tax_return) and shows it, and is refused this record whatever its role. An amount that differs from the return needs a reason; a later change to a filed period shows as changed since.',
+  doctrine: 'The person files on the agency\'s site, then records it here: the period, the amount filed, the day and the confirmation. An agent prepares the return (tax_return) and shows it, and is refused this record whatever its role. An amount that differs from the return needs a reason; a later change to a filed period shows as changed since. When more tax was paid on purchases than charged, the return is a refund and the amount filed is below zero.',
   effects: ['return recorded as filed, kept as it stood with a hash'],
   args: {
     period:            { ...f.text('The period filed: a month (2026-09) or a quarter (2026-Q3).'), required: true },
-    filed_amount:      { ...f.money('The amount the return filed says is due.'), required: true },
+    filed_amount:      { ...f.money('The amount the return filed says is due; below zero when it says tax comes back.'), required: true },
     filed_on:          { ...f.date('The day it was filed.'), required: true },
     agency:            f.text('Who it was filed with: "California CDTFA".'),
     reference:         f.text('The confirmation number the agency gave.'),
@@ -37,7 +37,7 @@ defineCommand({
     const currency = H.locale().currency || 'USD';
     const clash = V.filingRows().find(r => r.currency === currency && r.period_from <= per.to && r.period_to >= per.from);
     if (clash) throw new Rejected(`${clash.id} already covers ${clash.period_from} to ${clash.period_to}. Periods filed never overlap; a change to a filed period goes on the next return.`);
-    if (!Number.isInteger(a.filed_amount) || a.filed_amount < 0) throw new Rejected('filed_amount is whole cents, zero or more.');
+    if (!Number.isInteger(a.filed_amount)) throw new Rejected('filed_amount is whole cents; below zero when the return says tax comes back.');
     const fig = V.figures(per.from, per.to, currency);
     const diff = a.filed_amount - fig.due;
     const dr = String(a.difference_reason || '').trim();
@@ -55,16 +55,18 @@ defineCommand({
   additive: true,
   permission: 'cash.write',
   title: 'Record the tax payment', group: 'Sales tax', subject: 'tax_filing',
-  summary: 'Record that a filed return was paid: the day, the amount and the reference. It clears the liability, and the bank reconciliation waits for the statement row that shows it.',
+  summary: 'Record that a filed return was paid, or its refund received: the day, the amount and the reference. It clears the liability, and the bank reconciliation waits for the statement row that shows it.',
   doctrine: `Record a payment after it happened, against the filing it pays, with the day it went and the
 agency's reference. Never more than the filing still owes. Nothing here pays anything. The payment
-then waits in the bank reconciliation like any recorded payment until the statement shows it.`,
-  effects: ['payment recorded against the filing; the liability goes down by it'],
-  guards: [ (fl) => { const v = V.filingView(fl.id); return v.balance > 0 || `${fl.id} is fully paid.`; } ],
+then waits in the bank reconciliation like any recorded payment until the statement shows it. For a
+filing below zero (a refund), record the refund the agency paid the same way, as a positive amount:
+it is money in, and it waits in the bank reconciliation for the deposit.`,
+  effects: ['payment or refund recorded against the filing; the liability goes down by it'],
+  guards: [ (fl) => { const v = V.filingView(fl.id); return v.balance !== 0 || `${fl.id} is ${v.refund ? 'refunded in full' : 'fully paid'}.`; } ],
   args: {
     filing_id: { ...f.ref('tax_filing', 'The filing it pays, e.g. TF-0001.'), required: true },
-    amount:    { ...f.money('How much was paid.'), required: true },
-    paid_on:   { ...f.date('The day it was paid.'), required: true },
+    amount:    { ...f.money('How much was paid, or for a refund how much came back; positive either way.'), required: true },
+    paid_on:   { ...f.date('The day it was paid, or the refund arrived.'), required: true },
     method:    f.pick(['ach', 'card', 'check', 'other'], 'How it went.'),
     reference: f.text('The agency\'s confirmation for the payment.'),
     reason:    f.text('For the record.'),
@@ -74,11 +76,17 @@ then waits in the bank reconciliation like any recorded payment until the statem
     isDate('paid_on', a.paid_on);
     if (a.paid_on > H.today()) throw new Rejected(`${a.paid_on} has not happened yet. Record a payment after it went.`);
     if (!Number.isInteger(a.amount) || a.amount <= 0) throw new Rejected('amount is whole cents, more than zero.');
-    if (a.amount > v.balance) throw new Rejected(`${v.id} has ${v.balance_display} left to pay; ${H.money(a.amount, v.currency)} is more than that.`);
+    if (!v.balance) throw new Rejected(`${v.id} is ${v.refund ? 'refunded in full' : 'fully paid'}.`);   // the guard's sentence
+    // TAX-6: a refund (a filing below zero) is the agency paying: kept below zero, money in.
+    const back = v.balance < 0, left = Math.abs(v.balance);
+    if (a.amount > left) throw new Rejected(`${v.id} has ${H.money(left, v.currency)} left ${back ? 'to come back' : 'to pay'}; ${H.money(a.amount, v.currency)} is more than that.`);
     const id = H.nextId('TP', 'tax_payment');
     db.prepare('INSERT INTO tax_payment (id,filing_id,amount,currency,paid_on,method,reference,reason,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
-      .run(id, v.id, a.amount, v.currency, a.paid_on, a.method || null, a.reference || null, a.reason || null, actor || null, at);
+      .run(id, v.id, back ? -a.amount : a.amount, v.currency, a.paid_on, a.method || null, a.reference || null, a.reason || null, actor || null, at);
     const after = V.filingView(v.id);
-    return { ...after, payment_id: id, note: `Recorded ${id}: ${H.money(a.amount, v.currency)} paid on ${a.paid_on} for ${v.name}${after.balance ? `, ${after.balance_display} still to pay` : ', paid in full'}. It waits in the bank reconciliation until the statement shows it.` };
+    const rest = Math.abs(after.balance);
+    return { ...after, payment_id: id, note: back
+      ? `Recorded ${id}: ${H.money(a.amount, v.currency)} refunded on ${a.paid_on} for ${v.name}${rest ? `, ${H.money(rest, v.currency)} still to come back` : ', refunded in full'}. It waits in the bank reconciliation until the statement shows the deposit.`
+      : `Recorded ${id}: ${H.money(a.amount, v.currency)} paid on ${a.paid_on} for ${v.name}${rest ? `, ${H.money(rest, v.currency)} still to pay` : ', paid in full'}. It waits in the bank reconciliation until the statement shows it.` };
   },
 });

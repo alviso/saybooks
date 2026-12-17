@@ -58,6 +58,31 @@ function ensureSubscription(db, at, t, vendorId, cadence) {
     .run(id, vendorId, cadence || 'monthly', -t.amount, t.currency, first, 'active', at, at);
   return { id, declared: true };
 }
+/**
+ * P-29: what a review does to a row's tax, checked before anything is written. Undefined keeps it
+ * (and where it came from); null clears it (the row no longer carries tax: not spending any more, or
+ * a work expense someone pays back); a number sets it. A split row's tax is its parts' and is changed
+ * by splitting again. The same figure sent back, as a form does, changes nothing and is not re-checked.
+ */
+function taxAfter(t, status, tax, reimbursable, where = '') {
+  const clear = t.tax == null ? undefined : null;
+  if (!(V.TAXED.has(status) && t.amount < 0)) {
+    if (tax) throw new Rejected(`${where}${t.id} is ${t.amount >= 0 ? 'money in' : `reviewed as ${status}`}; tax is claimed only on money out reviewed as a purchase, recurring or fee.`);
+    return clear;
+  }
+  const block = V.taxBlock(t, status, reimbursable);
+  if (block) { if (tax) throw new Rejected(`${where}${block} Leave tax out.`); return clear; }
+  if (tax == null || tax === t.tax) return undefined;
+  const legs = V.splitsOf(t.id);
+  if (legs.length) {
+    const parts = legs.reduce((n, l) => n + (l.tax || 0), 0);
+    if (tax !== parts) throw new Rejected(`${where}${t.id} is split; its tax is its parts' (${H.money(parts, t.currency)}). Split it again with each part's tax.`);
+    return tax;   // the same figure, now said out loud
+  }
+  return V.checkTax(tax, -t.amount, t.currency, `${where}${t.id}`);
+}
+const setTax = (db, id, tax) => { if (tax !== undefined) db.prepare('UPDATE purch_transaction SET tax = ?, tax_from = ? WHERE id = ?').run(tax, tax == null ? null : 'review', id); };
+
 const checkSign = (t, status) => {
   if (SPENDING.has(status) && t.amount > 0) throw new Rejected(`${t.id} is money in (${H.money(t.amount, t.currency)}); ${status} is spending. Income, transfer or ignored?`);
   if (status === 'income' && t.amount < 0) throw new Rejected(`${t.id} is spending (${H.money(t.amount, t.currency)}); income is money in.`);
@@ -77,7 +102,12 @@ the ledger's bank balance still ties to the statement. Leave that blank only whe
 already recorded elsewhere in these books, such as a client payment against an invoice you
 issued; those rows are then listed as not posted rather than counted twice. A fee is the bank's
 charge; income is money in; ignored is a row that is not theirs to track. Never alter the amount or the date — a wrong row means a
-wrong source, re-read and re-imported.`,
+wrong source, re-read and re-imported.
+
+A business registered for GST or VAT claims back the tax inside what it buys (purch_vocabulary
+says whether it is registered): pass tax, the tax the supplier's invoice or receipt prints, or 0
+when it prints none. Never work it out from the rate; a row whose tax nobody has seen stays
+without it, and the tax return names it. The category then carries the rest.`,
   effects: ['status, category, vendor, note recorded', 'subscription declared for a recurring row with a vendor'],
   guardless: true,   // any row may be re-reviewed; the sign checks live in the handler with their reasons
   args: {
@@ -90,18 +120,22 @@ wrong source, re-read and re-imported.`,
     reason: f.text('Why — part of the record.'),
     reimbursable_by: f.text('A work expense someone pays back: who ("Acme Corp, expenses"). Clear it with an empty value.'),
     claim_ref: f.text('The expense report or claim it went on, if any.'),
+    tax: f.money('For a business registered for GST or VAT: the tax inside this row, as the supplier\'s invoice or receipt prints it; 0 when it prints none. Never worked out from the rate.'),
   },
   handler(a, { db, at }) {
     const t = needTx(a.transaction_id);
     notMatched(t);
     checkSign(t, a.status);
     if (a.status === 'recurring' && !(a.vendor && a.vendor.trim()) && !t.vendor_id) throw new Rejected(`${t.id} (${t.description}): a recurring charge needs its vendor named, so the subscription can be declared and confirmed. Pass vendor, the shop's name as a person would say it.`);
+    const reimb = a.reimbursable_by !== undefined ? (a.reimbursable_by ? String(a.reimbursable_by).trim() : null) : t.reimbursable_by;
+    const tax = taxAfter(t, a.status, a.tax, reimb);
     db.prepare('UPDATE purch_transaction SET status = ?, category = COALESCE(?, category), note = COALESCE(?, note), reviewed_at = ? WHERE id = ?')
       .run(a.status, a.category ? a.category.trim() : null, a.note || null, at, t.id);
     if (a.reimbursable_by !== undefined || a.claim_ref !== undefined) {   // P-27: waiting to be paid back
       if (a.reimbursable_by && !['purchase', 'recurring'].includes(a.status)) throw new Rejected(`Only spending is paid back; ${t.id} is reviewed as ${a.status}.`);
       db.prepare('UPDATE purch_transaction SET reimbursable_by = ?, claim_ref = ? WHERE id = ?').run(a.reimbursable_by ? String(a.reimbursable_by).trim() : (a.reimbursable_by === '' ? null : t.reimbursable_by), a.claim_ref !== undefined ? (a.claim_ref || null) : t.claim_ref, t.id);
     }
+    setTax(db, t.id, tax);
     let sub = null;
     if (a.vendor && a.vendor.trim()) nameVendor(db, at, t, a.vendor.trim());
     if (a.status === 'recurring') sub = ensureSubscription(db, at, t, H.get('purch_transaction', t.id).vendor_id, a.cadence);
@@ -159,6 +193,7 @@ const REVIEW_ROW = {
   vendor: f.text('The vendor\'s proper name; the row\'s description becomes its alias. Required for recurring.'),
   cadence: f.pick(CADENCES, 'For recurring: how often. Defaults to monthly.'),
   note: f.text('Anything the person said about it.'),
+  tax: f.money('For a registered business: the tax inside the row as the invoice or receipt prints it; 0 for none.'),
 };
 
 defineCommand({
@@ -175,7 +210,10 @@ Every row marked recurring must carry its vendor (the shop's name, e.g. "Adobe")
 what declares the subscription. A transfer's category is where the money went or came from
 (checking, savings, the card being paid). Every row is validated before any is written, and
 the batch is refused whole with the row and the fix named; a row you cannot name stays out of
-the batch and unreviewed, never guessed. Up to 200 rows.`,
+the batch and unreviewed, never guessed. Up to 200 rows.
+
+For a business registered for GST or VAT, give each spending row its tax as the invoice or receipt
+prints it (0 for none). Rows whose tax nobody has seen leave it out; the tax return names them.`,
   effects: ['status, category, vendor recorded on every row listed'],
   args: {
     rows: { ...f.lines(REVIEW_ROW, 'The rows and what they are.'), required: true },
@@ -198,12 +236,14 @@ the batch and unreviewed, never guessed. Up to 200 rows.`,
       notMatched(t, `Row ${i + 1}: `);
       checkSign(t, r.status);
       if (r.status === 'recurring' && !(r.vendor && r.vendor.trim()) && !t.vendor_id) throw new Rejected(`${t.id} (${t.description}): a recurring charge needs its vendor named. Add vendor to that row, the shop's name as a person would say it, and send the whole batch again.`);
-      return { t, r };
+      const tax = taxAfter(t, r.status, r.tax, t.reimbursable_by, `Row ${i + 1}: `);
+      return { t, r, tax };
     });
     let vendorsNamed = 0, aliased = 0; const declared = [];
-    for (const { t, r } of plan) {
+    for (const { t, r, tax } of plan) {
       db.prepare('UPDATE purch_transaction SET status = ?, category = COALESCE(?, category), note = COALESCE(?, note), reviewed_at = ? WHERE id = ?')
         .run(r.status, r.category ? r.category.trim() : null, r.note || null, at, t.id);
+      setTax(db, t.id, tax);
       if (r.vendor && r.vendor.trim()) { aliased += nameVendor(db, at, t, r.vendor.trim()).applied; vendorsNamed++; }
       if (r.status === 'recurring') { const s = ensureSubscription(db, at, t, H.get('purch_transaction', t.id).vendor_id, r.cadence); if (s.declared) declared.push(s.id); }
     }

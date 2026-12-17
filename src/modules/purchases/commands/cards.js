@@ -91,7 +91,8 @@ after earlier refunds. Money back for something not on record stays income.`,
     db.prepare('INSERT INTO purch_refund (id,refund_tx,purchase_tx,refund_was,reason,created_by,created_at) VALUES (?,?,?,?,?,?,?)')
       .run(id, r.id, p.id, JSON.stringify({ status: r.status, category: r.category, vendor_id: r.vendor_id, note: r.note, reviewed_at: r.reviewed_at }), why, actor || null, at);
     db.prepare("UPDATE purch_transaction SET status = 'refund', category = ?, vendor_id = COALESCE(?, vendor_id), note = ?, reviewed_at = ? WHERE id = ?").run(p.category, p.vendor_id, `Refund of ${p.id} (${id})`, at, r.id);
-    return { ...V.refundView(id), note: `Linked ${r.id} (${H.money(r.amount, r.currency)}) as a refund of ${p.id} (${p.description}, ${H.money(-p.amount, p.currency)}), as ${id}. It takes back that much of ${p.category || 'its'} spending.` };
+    const back = V.refundTax(r.id);   // P-29: the purchase's tax, in the same share
+    return { ...V.refundView(id), tax_back: back, note: `Linked ${r.id} (${H.money(r.amount, r.currency)}) as a refund of ${p.id} (${p.description}, ${H.money(-p.amount, p.currency)}), as ${id}. It takes back that much of ${p.category || 'its'} spending${back ? `, ${H.money(back, r.currency)} of it the purchase's tax, which goes back on the tax return` : ''}.` };
   },
 });
 
