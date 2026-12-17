@@ -50,7 +50,7 @@ with a reason. An unmatched receipt is a visible state, not an error.`,
     }
     // P-26: as the receipt states them; never worked out from a store's usual policy.
     for (const k of ['return_by', 'warranty_until']) if (a[k] != null) { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a[k]))) throw new Rejected(`${k} is a date, YYYY-MM-DD.`); if (a[k] < a.date) throw new Rejected(`${k} (${a[k]}) is before the receipt's own date (${a.date}).`); }
-    const tax = a.tax == null ? null : V.checkTax(a.tax, a.total, cur, 'The receipt');   // P-29: as printed
+    const tax = a.tax == null ? null : V.checkTax(a.tax, a.total, cur, 'The receipt', a.date);   // P-29: as printed
     const id = H.nextId('R', 'purch_receipt');
     db.prepare('INSERT INTO purch_receipt (id,name,hash,vendor,date,total,currency,note,return_by,warranty_until,created_at,updated_at,tax) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .run(id, a.name, hash, a.vendor || null, a.date, a.total, cur, a.note || null, a.return_by || null, a.warranty_until || null, at, at, tax);
@@ -90,7 +90,7 @@ defineCommand({
     // says what its tax is or cannot carry any. Otherwise the match stands and the note says why.
     let note = null;
     if (r.tax != null) {
-      const block = V.taxBlock(t);
+      const block = V.taxBlock(t) || V.beforeRegistration(r.date, r.id);
       if (t.tax != null || V.splitsOf(t.id).length) { if ((t.tax || 0) !== r.tax) note = `${t.id} already says its tax is ${H.money(t.tax || 0, t.currency)}; the receipt prints ${H.money(r.tax, r.currency)}. Review the row with the right figure.`; }
       else if (block) note = `${block} The receipt's tax stays with the receipt.`;
       else if (diff > 1) note = `The receipt's total is not ${t.id}'s, so its tax (${H.money(r.tax, r.currency)}) is not this row's: review ${t.id} with the tax for this payment.`;

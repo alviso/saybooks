@@ -33,6 +33,7 @@ defineCommand({
     isDate('filed_on', a.filed_on);
     if (a.filed_on > H.today()) throw new Rejected(`${a.filed_on} has not happened yet. Record a filing once it is filed.`);
     const per = V.periodOf({ period: a.period });
+    if (per.before_registration) throw new Rejected(V.beforeRegistrationWords(per));   // TAX-10
     if (per.to >= H.today()) throw new Rejected(`${per.label} has not ended yet. A return is filed once its period is over.`);
     const currency = H.locale().currency || 'USD';
     const clash = V.filingRows().find(r => r.currency === currency && r.period_from <= per.to && r.period_to >= per.from);

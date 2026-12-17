@@ -30,7 +30,7 @@ const mod = R.defineModule({
     'Files never live here — a source or a receipt is its hash and its facts.',
     'A standing rule suggests, never books: matching rows stay unreviewed until a person confirms them.',
     'A bill is a record, never a payment: only a person approves paying it, and a payment is recorded after it happened.',
-    'Tax on a purchase is what the supplier printed, never worked out from a rate; only a registered business claims it, in its own currency, on money out.',
+    'Tax on a purchase is what the supplier printed, never worked out from a rate; only a registered business claims it, in its own currency, on money out, and not before the registration began.',
   ],
   doctrine: `AGENT FIRST. You read the file — bank statement, card statement, receipt photo —
 and hand over what it says. The module checks it and keeps it. Nothing here parses.
@@ -85,8 +85,9 @@ Tax on purchases: a business registered for GST or VAT claims back the tax insid
 invoice or receipt prints it (tax in purch_review_transaction or the batch, 0 when it prints none);
 a bill's or a matched receipt's tax goes to the row that paid it, and a split row's tax is its
 parts'. Never work it out from the rate: a row whose tax nobody has seen stays without it, and the
-tax return (tax_return) names it. The books post the tax to Sales Tax Payable and the rest to the
-category; a refund gives the same share of the tax back.
+tax return (tax_return) names it. When the company profile says the registration began part-way
+(tax_registered_from), nothing dated before that day carries tax: leave it out. The books post the
+tax to Sales Tax Payable and the rest to the category; a refund gives the same share of the tax back.
 
 Subscriptions: purch_declare_subscription from a charge you have seen; the record then
 confirms it month by month. A missed period is shown, never assumed; two make it lapsed.

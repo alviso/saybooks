@@ -16,8 +16,9 @@ const pct = (bp) => `${(bp / 100).toFixed(bp % 100 ? 2 : 0).replace(/(\.\d*?)0+$
 const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-/** "2026-09", "2026-Q3", "2026", or from/to. */
-function periodOf({ period, from, to } = {}) {
+/** "2026-09", "2026-Q3", "2026", or from/to; cut at the day the registration began (TAX-10). */
+function periodOf(a = {}) { return fromRegistration(namedPeriod(a)); }
+function namedPeriod({ period, from, to } = {}) {
   if (period) {
     const p = String(period).trim().toUpperCase();
     let m;
@@ -28,8 +29,21 @@ function periodOf({ period, from, to } = {}) {
   }
   if (!from || !to) throw new Rejected('Say which period: period (2026-09, 2026-Q3) or from and to.');
   if (from > to) throw new Rejected(`The period ends before it starts: ${to} is before ${from}.`);
-  return { from, to, label: `${from} to ${to}` };
+  return { from, to, label: `${from} to ${to}`, dates: true };
 }
+/**
+ * TAX-10: when the company profile says the registration began part-way through a period, the
+ * return starts that day; a period that ended before it has nothing to return. Without a date,
+ * the business was registered throughout and periods are as named.
+ */
+function fromRegistration(per) {
+  const rf = H.locale().tax_registered_from;
+  if (!rf || per.from >= rf) return per;
+  if (per.to < rf) return { ...per, before_registration: rf };
+  return { ...per, from: rf, registered_from: rf, label: per.dates ? `${rf} to ${per.to}` : `${per.label} from ${H.fmtDate(rf)}` };
+}
+/** The one sentence for a period that ended before the registration began: the return's note and the filing's refusal. */
+const beforeRegistrationWords = (per) => `${per.label} ended before the company's ${H.locale().tax_label || 'tax'} registration began on ${H.fmtDate(per.before_registration)}, so there is no return for it (if it began earlier, correct tax_registered_from on the company profile).`;
 
 function taxData() {
   const lines = [], credits = [], inputs = [], unreviewed = [], unstated = [];
@@ -97,7 +111,8 @@ function taxReturn(a = {}) {
   const per = periodOf(a);
   const currency = a.currency ? String(a.currency).toUpperCase() : cur0();
   const data = taxData();
-  const f = figures(per.from, per.to, currency, data);
+  // A period wholly before the registration counts from the day it began, after the period ends: nothing.
+  const f = figures(per.before_registration || per.from, per.to, currency, data);
   const filed = filingRows().filter(r => r.currency === currency);
   const covering = filed.find(r => r.period_from <= per.from && r.period_to >= per.to) || null;
   const overlap = filed.filter(r => r.period_from <= per.to && r.period_to >= per.from);
@@ -106,15 +121,17 @@ function taxReturn(a = {}) {
     .map(v => ({ filing_id: v.id, period: v.name, kept_due: v.kept.due, now_due: v.kept.due + v.change, change: v.change, change_display: v.change_display }));
   const changeTotal = changes.reduce((n, c) => n + c.change, 0);
   const notes = [];
+  if (per.before_registration) notes.push(beforeRegistrationWords(per));
+  if (per.registered_from) notes.push(`The company's ${H.locale().tax_label || 'tax'} registration began on ${H.fmtDate(per.registered_from)}, so this return starts that day; nothing before it is on a return.`);
   if (f.write_offs.length) notes.push(`${f.write_offs.length} invoice${f.write_offs.length === 1 ? ' was' : 's were'} written off in the period; the tax on ${f.write_offs.length === 1 ? 'it' : 'them'} stays in what is due. Bad-debt relief is a claim your accountant makes, not one these books assume.`);
-  if (!f.collected && !f.credits_tax) notes.push(`No tax was charged in ${per.label}.`);
+  if (!f.collected && !f.credits_tax && !per.before_registration) notes.push(`No tax was charged in ${per.label}.`);
   if (f.input_tax || f.input_back) notes.push(`Tax on purchases counts in the period it was paid, the day the statement shows the money leaving${f.input_back ? '; a refund gives back the same share of its purchase\'s tax' : ''}.`);
   if (f.due < 0) notes.push(`More tax was paid on purchases than was charged: ${money(-f.due, currency)} comes back from the agency once the return is filed.`);
   if (f.unreviewed.length) notes.push(`${f.unreviewed.length} payment${f.unreviewed.length === 1 ? '' : 's'} out in ${per.label} ${f.unreviewed.length === 1 ? 'is' : 'are'} not reviewed yet, so any tax in ${f.unreviewed.length === 1 ? 'it' : 'them'} is not claimed here: ${f.unreviewed.slice(0, 6).map(t => t.id).join(', ')}${f.unreviewed.length > 6 ? '…' : ''}. Review them before filing.`);
   if (f.unstated.length) notes.push(`${f.unstated.length} purchase${f.unstated.length === 1 ? '' : 's'} in ${per.label} ${f.unstated.length === 1 ? 'does' : 'do'} not say whether ${f.unstated.length === 1 ? 'it carries' : 'they carry'} tax, so none is claimed for ${f.unstated.length === 1 ? 'it' : 'them'}: ${f.unstated.slice(0, 6).map(t => t.id).join(', ')}${f.unstated.length > 6 ? '…' : ''}. Review each with the tax its invoice or receipt prints, 0 when it prints none.`);
   if (per.to >= H.today()) notes.push(`${per.label} has not ended yet: these are the figures so far.`);
   if (changes.length) notes.push(`Periods already filed have changed since: ${changes.map(c => `${c.period} by ${c.change_display}`).join(', ')}. That difference belongs on this return, named, or on an amended one; your accountant decides which.`);
-  return { period: per.label, from: per.from, to: per.to, currency,
+  return { period: per.label, from: per.from, to: per.to, currency, registered_from: per.registered_from || null, before_registration: !!per.before_registration,
     gross: f.gross, gross_display: money(f.gross, currency), nontaxable: f.nontaxable, nontaxable_display: money(f.nontaxable, currency), taxable: f.taxable, taxable_display: money(f.taxable, currency),
     by_rate: f.by_rate.map(r => ({ ...r, rate: pct(r.rate_bp), base_display: money(r.base, currency), tax_display: money(r.tax, currency) })),
     tax_collected: f.collected, tax_collected_display: money(f.collected, currency), credits_net: f.credits_net, credits_tax: f.credits_tax, credits_tax_display: money(f.credits_tax, currency), credit_docs: f.credit_docs,
@@ -148,7 +165,8 @@ function liability({ as_of } = {}) {
   const j = require('../core/index.js').journal({ to: day, currency });
   const books = j.entries.flatMap(e => e.lines).filter(l => l.account === 'Sales Tax Payable').reduce((n, l) => n + (l.credit || 0) - (l.debit || 0), 0);
   const filed = filingRows().filter(r => r.currency === currency);
-  const months = [...new Set([...lines.map(l => isoMonth(l.date)), ...credits.map(c => isoMonth(c.date)), ...ins.map(x => isoMonth(x.date))])].sort().reverse();
+  const months = [...new Set([...lines.map(l => isoMonth(l.date)), ...credits.map(c => isoMonth(c.date)), ...ins.map(x => isoMonth(x.date))])].sort().reverse()
+    .filter(mo => !periodOf({ period: mo }).before_registration);   // TAX-10: nothing to return before the registration
   const rows = months.map(mo => {
     const per = periodOf({ period: mo });
     const f = figures(per.from, per.to, currency, data);
@@ -190,4 +208,4 @@ function journalLines() {
         lines: [{ account: 'Sales Tax Payable', debit: p.amount }, { account: 'Cash', credit: p.amount }] });
 }
 
-module.exports = { periodOf, figures, keptOf, hashOf, taxReturn, filingView, filings, filingRows, liability, unfiledThrough, cashMovements, journalLines, pct };
+module.exports = { periodOf, beforeRegistrationWords, figures, keptOf, hashOf, taxReturn, filingView, filings, filingRows, liability, unfiledThrough, cashMovements, journalLines, pct };

@@ -897,6 +897,50 @@ for (const tag of R.PERMISSIONS) {
       assert.strictEqual(execute('purch_review_transaction', { transaction_id: 'T-0001', status: 'purchase', category: 'office', tax: 0, reason: 'paper' }, u).tax, 0, 'zero still says it carries none');
     });
   }
+  // Registered part-way through December: nothing before the day is claimed, and the return starts on it (P-29, TAX-10).
+  {
+    const G5 = 'gate29-registered-from'; wsp.wipe(G5);
+    const p = { workspace: G5, actor: 'test', actor_kind: 'human', role: 'owner' }, a = { ...p, actor_kind: 'agent' };
+    const prof = { name: 'Gate29 Late Ltd', address: '5 Marine Pde, Napier', country: 'NZ', currency: 'NZD', tax_label: 'GST', tax_rate_bp: 1500 };
+    H.withClock('2026-12-17', () => {
+      assert.ok(/needs a registration/.test(refused(() => execute('core_set_company_profile', { ...prof, tax_registered: false, tax_registered_from: '2026-12-14' }, p)) || ''), 'a registration date needs a registration');
+      for (const bad of ['2026-02-30', '2026-13-01', '14/12/2026']) assert.ok(/YYYY-MM-DD/.test(refused(() => execute('core_set_company_profile', { ...prof, tax_registered: true, tax_registered_from: bad }, p)) || ''), `the date is a real day: ${bad}`);
+      assert.strictEqual(execute('core_set_company_profile', { ...prof, tax_registered: true, tax_registered_from: '2026-12-14' }, p).tax_registered_from, '2026-12-14', 'the profile keeps the day the registration began');
+      execute('core_create_customer', { name: 'Late Client', address: '6 Hastings St, Napier', terms: 'net30' }, p);
+      const d = execute('solo_draft_invoice', { customer_id: 'C-0001', lines: [{ description: 'Consulting', qty: 1, rate: 100000 }] }, a);
+      execute('solo_issue_invoice', { invoice_id: d.id }, p);
+    });
+    H.withClock('2027-01-05', () => {
+      const rows = [['2026-11-20', -2300, 'NOVEMBER FEE'], ['2026-12-05', -11500, 'OFFICEMAX EARLY'], ['2026-12-20', -11500, 'OFFICEMAX LATE']];
+      execute('purch_import_statement', { name: 'dec.csv', hash: 'sha256:g29late', kind: 'bank', account: 'G29L Cheque', currency: 'NZD', period_start: '2026-11-01', period_end: '2026-12-31',
+        opening_balance: 100000, closing_balance: 74700, rows: rows.map(([date, amount, description], i) => ({ date, amount, description, row_index: i + 1 })) }, a);
+      const early = refused(() => execute('purch_review_transaction', { transaction_id: 'T-0002', status: 'purchase', category: 'office', tax: 1500, reason: 'paper' }, a));
+      assert.ok(early && /dated 5 December 2026, before the company's GST registration began on 14 December 2026/.test(early) && /Leave tax out/.test(early), 'tax on a purchase before the registration is refused, with both days named');
+      execute('purch_review_transaction', { transaction_id: 'T-0001', status: 'fee', category: 'bank fees', reason: 'account fee' }, a);
+      execute('purch_review_transaction', { transaction_id: 'T-0002', status: 'purchase', category: 'office', reason: 'paper, before GST' }, a);
+      assert.strictEqual(execute('purch_review_transaction', { transaction_id: 'T-0003', status: 'purchase', category: 'office', tax: 1500, reason: 'paper, tax invoice' }, a).tax_claimed, 1500, 'from the day it began, tax is claimed');
+      assert.ok(/before the company's GST registration/.test(refused(() => execute('purch_add_receipt', { name: 'early-receipt', hash: 'sha256:g29early', vendor: 'OfficeMax', date: '2026-12-05', total: 11500, tax: 1500, currency: 'NZD' }, a)) || ''), 'and so is a receipt dated before it');
+      assert.ok(/before the company's GST registration/.test(refused(() => execute('purch_add_bill', { vendor: 'Dell NZ', bill_date: '2026-12-10', due_date: '2026-12-24', amount: 11500, tax: 1500, category: 'equipment' }, a)) || ''), 'and a bill');
+      const dec = execute('tax_return', { period: '2026-12' }, a);
+      assert.ok(dec.from === '2026-12-14' && dec.registered_from === '2026-12-14' && /December 2026 from 14 December 2026/.test(dec.period), 'December\'s return starts the day the registration began');
+      assert.ok(dec.tax_collected === 15000 && dec.tax_on_purchases === 1500 && dec.due === 13500, 'it holds the sale and the purchase after it');
+      assert.ok(!dec.tax_unstated_rows.length && dec.notes.some(n => /registration began on 14 December 2026, so this return starts that day/.test(n)), 'it asks nothing of purchases before it, and says where it starts');
+      const nov = execute('tax_return', { period: '2026-11' }, a);
+      assert.ok(nov.before_registration && nov.due === 0 && nov.tax_on_purchases === 0 && /no return for it/.test(nov.notes[0]), 'a month that ended before the registration has no return');
+      assert.strictEqual(refused(() => execute('tax_record_filing', { period: '2026-11', filed_amount: 0, filed_on: '2027-01-04', reason: 'nil return' }, p)), nov.notes[0], 'and cannot be filed, in the same sentence');
+      const owed = execute('tax_liability', {}, p);
+      assert.ok(owed.ties && owed.owed === 13500 && !owed.months.some(m => m.month === '2026-11'), 'the liability ties and lists no month before the registration');
+      // The date moved later after tax was stated: that tax is no longer claimed, and the row says why.
+      execute('core_set_company_profile', { tax_registered_from: '2026-12-21' }, p);
+      const moved = execute('purch_get_transaction', { transaction_id: 'T-0003' }, p);
+      assert.ok(moved.tax === 1500 && moved.tax_claimed === 0 && /before the company's GST registration began on 21 December 2026/.test(moved.tax_note || ''), 'tax dated before a later registration date is not claimed, and the row says why');
+      assert.ok(execute('tax_liability', {}, p).ties, 'and the books still agree');
+      execute('core_set_company_profile', { tax_registered_from: '2026-12-14' }, p);
+      const filing = execute('tax_record_filing', { period: '2026-12', filed_amount: 13500, filed_on: '2027-01-04', reason: 'first GST return' }, p);
+      assert.ok(filing.period_from === '2026-12-14' && execute('tax_return', { period: '2026-12' }, a).filed.id === filing.id, 'the filing covers the return from the day the registration began');
+      assert.strictEqual(execute('core_set_company_profile', { tax_registered: false }, p).tax_registered_from, null, 'unregistered, there is no registration date');
+    });
+  }
   // A receipt's tax is claimed once, wherever the receipt ends up; a row that cannot carry tax never takes it.
   {
     const G4 = 'gate29-edges'; wsp.wipe(G4);

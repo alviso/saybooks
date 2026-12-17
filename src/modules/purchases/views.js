@@ -134,7 +134,7 @@ function transactionView(id) {
   const split = legs.map(l => ({ ...l, amount_display: money(l.amount, t.currency), tax_display: l.tax == null ? null : money(l.tax, t.currency) }));
   const claim = rowTax(t, legs);   // P-29: what the books post to Sales Tax Payable for it
   return { ...t, vendor: vendorName(t.vendor_id), amount_display: money(t.amount, t.currency), spend: t.amount < 0 ? -t.amount : 0, receipt,
-    tax_display: t.tax == null ? null : money(t.tax, t.currency), tax_claimed: claim, net: t.amount < 0 ? -t.amount - claim : null, net_display: t.amount < 0 ? money(-t.amount - claim, t.currency) : null,
+    tax_display: t.tax == null ? null : money(t.tax, t.currency), tax_claimed: claim, tax_note: (t.tax || legs.some(l => l.tax)) && !claim && t.amount < 0 ? taxBlock(t) : null, net: t.amount < 0 ? -t.amount - claim : null, net_display: t.amount < 0 ? money(-t.amount - claim, t.currency) : null,
     split, split_into: split.length, source_name: (get('purch_source', t.source_id) || {}).name || null, suggested: suggestionFor(t) };
 }
 function receiptView(id) {
@@ -285,7 +285,8 @@ function vocabulary() {
   const loc = H.locale();
   const tax = claimsTax(loc)
     ? { claimed: true, label: loc.tax_label || 'Tax', rate: pct(loc.tax_rate_bp), currency: loc.currency || null,
-        how: `The company is registered for ${loc.tax_label || 'the tax'}: for each purchase, recurring charge or fee in ${loc.currency || 'its currency'}, pass tax, the ${loc.tax_label || 'tax'} the supplier's invoice or receipt prints (0 when it prints none). Never work it out from the rate; a row whose tax you do not know stays without it and the return names it.` }
+        registered_from: loc.tax_registered_from || null,
+        how: `The company is registered for ${loc.tax_label || 'the tax'}${loc.tax_registered_from ? ` from ${H.fmtDate(loc.tax_registered_from)}` : ''}: for each purchase, recurring charge or fee in ${loc.currency || 'its currency'}${loc.tax_registered_from ? ' dated on or after that day' : ''}, pass tax, the ${loc.tax_label || 'tax'} the supplier's invoice or receipt prints (0 when it prints none). Never work it out from the rate; a row whose tax you do not know stays without it and the return names it.` }
     : { claimed: false, label: loc.tax_label || null, how: loc.tax_registered ? 'A US sales tax gives nothing back on purchases: what was paid is part of the cost. Leave tax out.' : 'The company is not registered for GST or VAT, so tax on purchases is not claimed: leave tax out.' };
   return { statuses, cadences: ['weekly', 'monthly', 'yearly'], categories, vendors, subscriptions: subs, rules: standing, unreviewed, tax,
     note: categories.length ? 'Propose from these categories and vendors first; a new word is fine when nothing fits, but say it is new.' : 'No categories yet — propose plain words and let the person rename them before writing.' };
@@ -297,6 +298,15 @@ const TAXED = new Set(['purchase', 'recurring', 'fee']);
 const TAX_ACCOUNT = 'Sales Tax Payable';
 /** A GST or VAT gives back what a registered business paid on purchases; a US sales tax does not. */
 const claimsTax = (loc = H.locale()) => !!loc.tax_registered && String(loc.country || '').toUpperCase() !== 'US';
+/**
+ * Why tax on something dated `date` is not claimed because the registration had not begun, or null.
+ * The company profile says when it began (tax_registered_from); without that, it always had.
+ */
+function beforeRegistration(date, what) {
+  const loc = H.locale(), from = loc.tax_registered_from;
+  if (!from || !date || String(date).slice(0, 10) >= from) return null;
+  return `${what} is dated ${H.fmtDate(date)}, before the company's ${loc.tax_label || 'tax'} registration began on ${H.fmtDate(from)}; tax paid before then is not claimed on a return.`;
+}
 /** The most tax a gross amount can hold at a rate: the check that catches a misread figure. */
 const taxCeiling = (gross, bp) => Math.ceil(gross * bp / (10000 + bp));
 /**
@@ -304,13 +314,15 @@ const taxCeiling = (gross, bp) => Math.ceil(gross * bp / (10000 + bp));
  * anything more needs a registered company, its own currency, and no more than its rate allows.
  * Returns the figure, or throws the refusal that names the numbers.
  */
-function checkTax(tax, gross, currency, what) {
+function checkTax(tax, gross, currency, what, date = null) {
   const { Rejected } = require('../../registry.js');
   const loc = H.locale(), label = loc.tax_label || 'Tax';
   if (!Number.isInteger(tax) || tax < 0) throw new Rejected(`tax is the ${label} inside the amount as printed, in whole minor units, zero or more.`);
   if (!tax) return 0;
   if (!loc.tax_registered) throw new Rejected(`The company is not registered for ${label}, so tax on purchases is not claimed here. If it is registered, say so in the company profile first (core_set_company_profile); otherwise leave tax out.`);
   if (!claimsTax(loc)) throw new Rejected(`A US sales tax gives nothing back on purchases: what was paid is part of the cost. Leave tax out.`);
+  const early = beforeRegistration(date, what);
+  if (early) throw new Rejected(`${early} Leave tax out.`);
   const cur = loc.currency || 'USD';
   if (currency !== cur) throw new Rejected(`${what} is in ${currency}; ${label} is claimed in ${cur}, the company's currency. Leave tax out of it.`);
   if (!(tax < gross)) throw new Rejected(`${what} is ${money(gross, currency)}; the ${label} inside it cannot be ${money(tax, currency)}. Read the tax line again.`);
@@ -329,14 +341,14 @@ function orderBillPaidBy(txId) {
 }
 /**
  * Why a spending row carries no tax of its own, or null: someone else pays it back (only purchases
- * and recurring charges are paid back), or it paid an order's bill the books took at approval.
- * One sentence, for every refusal it causes.
+ * and recurring charges are paid back), it paid an order's bill the books took at approval, or it is
+ * dated before the registration began. One sentence, for every refusal it causes.
  */
 function taxBlock(t, status = t.status, reimbursable = t.reimbursable_by) {
   if (reimbursable && ['purchase', 'recurring'].includes(status)) return `${t.id} is a work expense ${reimbursable} pays back; the tax on it is theirs to claim, not these books'.`;
   const ob = orderBillPaidBy(t.id);
   if (ob) return `${t.id} pays ${ob}, a bill on a purchase order the books took when it was approved; its tax is the order's, not this row's.`;
-  return null;
+  return beforeRegistration(t.date, t.id);
 }
 /** Can this row carry tax the books claim: money out, reviewed as spending, nothing blocking it. */
 const carriesTax = (t) => TAXED.has(t.status) && t.amount < 0 && !taxBlock(t);
@@ -989,4 +1001,4 @@ function receiptsDue({ as_of } = {}) {
     warranties: rows.filter(r => r.warranty_until && r.warranty_until >= day).map(r => ({ id: r.id, vendor: r.vendor, date: r.date, total_display: money(r.total, r.currency), warranty_until: r.warranty_until, days_left: days(r.warranty_until) })) };
 }
 
-module.exports = { TAXED, TAX_ACCOUNT, claimsTax, taxCeiling, checkTax, taxBlock, carriesTax, orderBillPaidBy, rowTax, refundTax, inputTaxLines, reimbursements, reimbursementItems, reimbursementOf, activeReimbursements, TAX_TAGS, categoryTags, year, receiptsDue, refunds, seriesView, billSeries, billPaymentCandidates, upcoming, activeSeriesFor, CADENCE_MONTHS, postedElsewhere, cardFacts, cardDues, cardCosts, activeRefunds, refundedOf, refundView, refundCandidates, pct, PAY_WORDS, pairIndex, transferView, transferCandidates, oneSided, transfers, rowWithAccount, ACCOUNT_KINDS, STATEMENT_KIND, accountKindFor, accountView, accounts, netWorth, statementsOf, chainIssues, balanceOf, matchedRows, statementRows, billView, bills, payables, unpaidBills, approvalHold, onAccrual, statementAccounts, activeRules, ruleMatches, suggestionFor, ruleView, rules, windowText, splitsOf, journalLines, journalOmitted, mappableKeys, vocabulary, transactionView, receiptView, subscriptionView, subscriptions, transactions, purchases, receipts, sources, sourceView, receiptCandidates, addPeriod, norm, vendorName };
+module.exports = { TAXED, TAX_ACCOUNT, claimsTax, taxCeiling, checkTax, beforeRegistration, taxBlock, carriesTax, orderBillPaidBy, rowTax, refundTax, inputTaxLines, reimbursements, reimbursementItems, reimbursementOf, activeReimbursements, TAX_TAGS, categoryTags, year, receiptsDue, refunds, seriesView, billSeries, billPaymentCandidates, upcoming, activeSeriesFor, CADENCE_MONTHS, postedElsewhere, cardFacts, cardDues, cardCosts, activeRefunds, refundedOf, refundView, refundCandidates, pct, PAY_WORDS, pairIndex, transferView, transferCandidates, oneSided, transfers, rowWithAccount, ACCOUNT_KINDS, STATEMENT_KIND, accountKindFor, accountView, accounts, netWorth, statementsOf, chainIssues, balanceOf, matchedRows, statementRows, billView, bills, payables, unpaidBills, approvalHold, onAccrual, statementAccounts, activeRules, ruleMatches, suggestionFor, ruleView, rules, windowText, splitsOf, journalLines, journalOmitted, mappableKeys, vocabulary, transactionView, receiptView, subscriptionView, subscriptions, transactions, purchases, receipts, sources, sourceView, receiptCandidates, addPeriod, norm, vendorName };

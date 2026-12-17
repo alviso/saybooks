@@ -36,7 +36,7 @@ function addBill(db, a, { at, actor }) {
   if (due < a.bill_date) throw new Rejected(`The bill is due (${due}) before its own date (${a.bill_date}). Read the dates again.`);
   const cur = (a.currency ? String(a.currency).trim().toUpperCase() : (H.locale().currency || 'USD'));
   if (!/^[A-Z]{3}$/.test(cur)) throw new Rejected(`"${a.currency}" is not a currency code; use three letters, as printed (USD, EUR).`);
-  const tax = a.tax == null ? null : V.checkTax(a.tax, a.amount, cur, 'The bill');   // P-29: as printed
+  const tax = a.tax == null ? null : V.checkTax(a.tax, a.amount, cur, 'The bill', a.bill_date);   // P-29: as printed
   const v = vendorFor(db, name, at);
   const number = a.number && String(a.number).trim() ? String(a.number).trim() : null;
   if (number) {
@@ -178,7 +178,7 @@ currency must match and it must be money out. An unreviewed row is reviewed as t
     }
     // P-29: the bill is the tax invoice; the row that paid it carries its tax unless it already says otherwise.
     if (tx && b.tax != null) {
-      const row = H.get('purch_transaction', tx.id), block = V.taxBlock(row);
+      const row = H.get('purch_transaction', tx.id), block = V.taxBlock(row) || V.beforeRegistration(b.bill_date, b.id);
       if (row.tax != null || V.splitsOf(row.id).length) { if ((row.tax || 0) !== b.tax) taxNote = ` ${row.id} already says its tax is ${H.money(row.tax || 0, row.currency)}; the bill prints ${H.money(b.tax, b.currency)}. Review the row with the right figure.`; }
       else if (block) taxNote = ` ${block}`;
       else { db.prepare('UPDATE purch_transaction SET tax = ?, tax_from = ? WHERE id = ?').run(b.tax, b.id, row.id); taxNote = ` ${row.id} carries the bill's tax, ${H.money(b.tax, b.currency)}.`; }
