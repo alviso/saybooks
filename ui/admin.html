@@ -40,7 +40,7 @@
   <div id="err"><p>Admin sign-in required.</p><p style="margin-top:8px"><a href="/auth/google">Sign in with Google</a> with the admin account, then reload.</p></div>
   <div id="main" style="display:none">
     <div class="cards" id="funnel"></div>
-    <h2>Live sandboxes, last 7 days</h2>
+    <h2>Sandboxes opened, last 7 days <span class="dim" style="font-size:12.5px;font-weight:400;letter-spacing:0">every one alive at the time, crawlers and scanners included</span></h2>
     <svg id="chart" height="160" preserveAspectRatio="none"></svg>
     <h2>Sign-ups</h2>
     <table><thead><tr><th>When</th><th>Who</th><th>Spaces</th></tr></thead><tbody id="users"></tbody></table>
@@ -60,7 +60,7 @@
 
   const F = d.funnel;
   const cards = [
-    [F.live_sandboxes_under_24h, 'live sandboxes (24h)'],
+    [F.live_sandboxes_in_use ?? 0, `live sandboxes in use · of ${F.live_sandboxes_under_24h} opened in 24h`],
     [F.opened_app, 'opened the app'],
     [F.engaged_3plus_calls, 'engaged (3+ calls, 30s+ dwell)'],
     [F.wrote_something, 'wrote something'],

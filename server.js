@@ -622,11 +622,19 @@ const server = http.createServer(async (req, res) => {
       if (!isAdmin(req)) return send(res, 403, { error: 'admin only' });
       try {
         // A sandbox somebody claimed by signing in keeps its try- name but is their space now.
-        const born = fs.readdirSync(wsp.DATA_DIR).filter(f => /^ws_try-.*\.db$/.test(f) && !users.isOwnedSpace(f.slice(3, -3))).length;
+        const live = fs.readdirSync(wsp.DATA_DIR).filter(f => /^ws_try-.*\.db$/.test(f)).map(f => f.slice(3, -3)).filter(w => !users.isOwnedSpace(w));
+        const born = live.length;
+        let used = 0;
         let funnel = { touched: 0, engaged: 0, wrote: 0, agent: 0 };
         let top = [];
         try {
           const tdb = require('./src/telemetry.js').db();
+          // In use = somebody stayed (the same test as engaged below), wrote something or connected
+          // an agent. Most live sandboxes are a crawler or a scanner that opened a demo link and
+          // left within a second (found 2026-12-22: ten of eleven were one scanner in a real browser).
+          const usedRow = tdb.prepare(`SELECT (api_calls >= 3 AND (julianday(last_at) - julianday(first_at)) * 86400 >= 30)
+            OR writes > 0 OR agent_calls > 0 AS used FROM ws_activity WHERE ws = ?`);
+          used = live.filter(w => { const r = usedRow.get(w); return !!(r && r.used); }).length;
           // Engaged = came back for more after the first render: 3+ calls AND 30+ seconds of
           // dwell. A single page load fires up to 3 calls in half a second — that is not engagement.
           funnel = tdb.prepare(`SELECT COUNT(*) touched,
@@ -654,13 +662,14 @@ const server = http.createServer(async (req, res) => {
         } catch { /* no metrics yet */ }
         return send(res, 200, {
           as_of: new Date().toISOString(),
-          funnel: { live_sandboxes_under_24h: born, opened_app: funnel.touched, engaged_3plus_calls: funnel.engaged,
+          funnel: { live_sandboxes_under_24h: born, live_sandboxes_in_use: used, opened_app: funnel.touched, engaged_3plus_calls: funnel.engaged,
             wrote_something: funnel.wrote, agent_connected: funnel.agent,
             google_sign_ins: allUsers.length, hunt_spaces: huntSpaces },
           users: allUsers, top_active: topWithSource(top), metrics, by_channel: users.acquisitionSummary(),
           notes: ['acquisition source recorded from 2026-09-05 (first-touch cookie: referrer host, landing path, utm); earlier rows show as unknown',
             'telemetry starts 2026-08-26; earlier sandboxes show as untouched',
             'birth counts before the 2026-08-26 mint-gate fix are scanner-noise-dominated',
+            'a live sandbox is in use when its visitor stayed 30 seconds over 3 or more calls, wrote something or connected an agent; the others are mostly crawlers and scanners that open a demo link and leave',
             'sign-ins include the founder'],
         });
       } catch (e) { return send(res, 500, { error: e.message }); }
