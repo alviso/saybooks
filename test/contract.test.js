@@ -235,6 +235,22 @@ assert.strictEqual(last.ok, 0);
 assert.strictEqual(last.actor_kind, 'agent');
 ok('audit: reads never log; the refused agent write is recorded with its actor and the reason');
 
+// 7 again, on the seeded books: the schema an assistant is told to read first answers for every
+// mount set and lists exactly the commands its tool list has. (It failed with a code error from
+// 2026-11-02 to 2027-01-01, because core's doctrine is a function of the mounts.)
+for (const mods of [undefined, ...MODULES.map(m => [...new Set(['core', m.name])])]) {
+  const s = execute('core_schema', {}, { ...agent, modules: mods });
+  for (const m of s.modules) assert.strictEqual(typeof m.doctrine, 'string', `core_schema: the doctrine of ${m.name} is not text`);
+  assert.deepStrictEqual(s.modules.flatMap(m => m.commands.map(c => c.name)).sort(), mcpTools({ modules: mods }).map(t => t.name).sort(),
+    `core_schema and the tool list disagree for mounts ${mods || 'all'}`);
+}
+// And a read that needs no argument answers, or refuses in a sentence. It never fails in code.
+for (const c of R.COMMANDS.filter(c => c.intent === 'read' && !c.required.length)) {
+  try { execute(c.name, {}, agent); }
+  catch (e) { assert.ok(e instanceof R.Rejected, `${c.name} with no arguments failed with a code error: ${e.message}`); }
+}
+ok('schema: core_schema answers for every mount set and matches the tool list; no read fails in code when called with no arguments');
+
 // ---------------------------------------------------------------- 11. conformance
 const C = require('../src/conformance.js');
 for (const m of MODULES.filter(m => m.implements)) {

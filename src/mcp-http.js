@@ -63,7 +63,7 @@ core_reset_workspace with a fixture gives a clean, reproducible state.` : '';
     if (!R.byName[name] || (mounts && !mounts.includes(R.byName[name].module))) return { isError: true, content: [{ type: 'text', text: `unknown tool ${name}` }] };
     const { _reason, ...rest } = args;
     try {
-      const out = await R.execute(name, await R.prepare(name, rest), { workspace, actor: member.name, actor_kind: 'agent', role: member.role, session: `mcp-http:${workspace}`, reason: _reason });
+      const out = await R.execute(name, await R.prepare(name, rest), { workspace, actor: member.name, actor_kind: 'agent', role: member.role, session: `mcp-http:${workspace}`, reason: _reason, modules: mounts });
       // A result may carry attachments (a rendered page, a PDF). They become MCP content blocks:
       // an image the model can look at, and a resource_link for a file. Observed 2026-09-04: the
       // claude.ai connector gateway rewrites embedded blob resources (blob dropped, _meta: null)
