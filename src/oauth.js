@@ -206,6 +206,21 @@ function resourceFilter(resource) {
   return {};
 }
 const isResourcePath = (p) => RESOURCE_RE.test(p);
+/** What a pending connector request needs the person to have, by the door it came through. A kind
+ *  door (/mcp/household) needs books of that kind. The general door, the one the directories list,
+ *  takes any books of their own, and for someone who has none it means a household's books, which
+ *  is what the listings offer. null for the full-books door, a single space's door, and a request
+ *  that is gone. The sign-in callback reads this to give a first sign-in books of its own. */
+function doorOfConsent(consentPath) {
+  const m = /^\/oauth\/consent\?pend=([a-f0-9]+)$/.exec(consentPath || '');
+  const pend = m && db().prepare('SELECT json, expires_at FROM oauth_pending WHERE id = ?').get(m[1]);
+  if (!pend || pend.expires_at < now()) return null;
+  let f = null;
+  try { f = resourceFilter(JSON.parse(pend.json).resource); } catch { return null; }
+  if (!f || f.ws) return null;
+  if ('kind' in f) return f.kind ? { kind: f.kind, any: false } : null;
+  return { kind: 'home', any: true };
+}
 const spaceMatches = (s, f) => !f ? true : f.ws ? s.ws === f.ws : ('kind' in f) ? ((s.kind || null) === f.kind) : true;
 
 // ---------------------------------------------------------------- where a code goes
@@ -247,7 +262,9 @@ async function consentGet(req, res, url, user) {
   const p = JSON.parse(pend.json);
   const filter = resourceFilter(p.resource) || {};
   const client = (await clientsStore.getClient(pend.client_id).catch(() => null)) || {};
-  const spaces = users.spacesFor(user.id).map(s => ({ ...s, kind: (users.spaceOf(s.ws) || {}).kind || null })).filter(s => spaceMatches(s, filter));
+  // Their own books before example books: the first one listed is the one preselected.
+  const spaces = users.spacesFor(user.id).map(s => ({ ...s, kind: (users.spaceOf(s.ws) || {}).kind || null })).filter(s => spaceMatches(s, filter))
+    .sort((a, b) => (a.demo ? 1 : 0) - (b.demo ? 1 : 0));
   if (!spaces.length) {
     const door = filter.kind === 'solo' ? '<a href="/solo">saybooks.io/solo</a>' : filter.kind === 'hunt' ? '<a href="/hunt">saybooks.io/hunt</a>' : filter.kind === 'home' ? '<a href="/personal">saybooks.io/personal</a>' : '<a href="/app">saybooks.io/app</a>';
     const what = filter.ws ? 'that space' : filter.label ? `${filter.label === 'books' ? 'full' : filter.label} books` : 'books';
@@ -332,4 +349,4 @@ function handle(req, res, publicUrl) { if (!app) build(publicUrl); return app(re
 
 function sweep() { const t = now(); db().prepare('DELETE FROM oauth_pending WHERE expires_at < ?').run(t); db().prepare('DELETE FROM oauth_code WHERE expires_at < ?').run(t); db().prepare('DELETE FROM oauth_token WHERE expires_at < ?').run(t); }
 
-module.exports = { provider, clientsStore, isGoogleClient, handles, handle, memberForBearer, consentGet, consentPost, sweep, isResourcePath, resourceFilter, destinationOf };
+module.exports = { provider, clientsStore, isGoogleClient, handles, handle, memberForBearer, consentGet, consentPost, sweep, isResourcePath, resourceFilter, doorOfConsent, destinationOf };

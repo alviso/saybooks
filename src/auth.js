@@ -69,6 +69,9 @@ async function callback(req, res, url) {
     landing = '/app?ws=' + sp.ws;
   } else if (!users.spacesFor(user.id).length) {
     const cur = (/(?:^|;\s*)otc_ws=(try-[a-z0-9]+)/.exec(req.headers.cookie || '') || [])[1];
+    // A first sign-in that comes from an assistant's connector (it goes back to the consent page):
+    // the door it connects through says which books it is for. See doorOfConsent.
+    const door = returnTo ? require('./oauth.js').doorOfConsent(Buffer.from(returnTo, 'base64url').toString('utf8')) : null;
     if (cur && fs.existsSync(path.join(wsp.DATA_DIR, `ws_${cur}.db`))) {
       // A flavored demo sandbox claims as a matching-kind space — the visitor keeps the flavor too.
       if (cur.startsWith('try-h')) users.claimSpace(user.id, cur, 'My job hunt', 'hunt');
@@ -91,8 +94,19 @@ async function callback(req, res, url) {
     else {
       const sp = users.createSpace(user.id, 'Demo books', undefined, null, ['o2c', 'crm', 'solo', 'purchases'], true);
       require('./fixtures.js').load('try', sp.ws);
-      users.recordAcquisition(sp.ws, 'space', users.parseSrcCookie(req.headers.cookie));
+      // From a connector, the books of their own made below carry the source, so one sign-up counts once.
+      if (!door) users.recordAcquisition(sp.ws, 'space', users.parseSrcCookie(req.headers.cookie));
       landing = '/app?ws=' + sp.ws + '#newspace';
+    }
+    // The example books are not theirs. An assistant that connects to them reads a made-up
+    // company's accounts back as the person's own (seen 2027-01-01), so a connector sign-in also
+    // gets empty books of its own, of the kind its door is for. The consent page lists them first.
+    const own = users.spacesFor(user.id).map(s => users.spaceOf(s.ws)).filter(s => s && !s.demo);
+    if (door && !(door.any ? own.length : own.some(s => s.kind === door.kind))) {
+      const sp = users.createSpace(user.id, { home: 'My household', solo: 'My invoices', hunt: 'My job hunt' }[door.kind], undefined, door.kind);
+      wsp.dbFor(sp.ws);
+      users.recordAcquisition(sp.ws, 'space', users.parseSrcCookie(req.headers.cookie));
+      landing = '/app?ws=' + sp.ws;
     }
   }
 
